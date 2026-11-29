@@ -52,6 +52,7 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     bool autoZones = true;      // affichage automatique des zones MIDI In
     bool layersInWhite = true;  // touches couvertes par plusieurs zones en blanc
     int zoneShade = 2;          // luminosité 0..3
+    std::array<uint8_t, 8> mapButtons{}; // couleurs au repos des boutons du haut lues dans la carte
     bool pausedByMap = false; // pause posee par la case du plugin (et non par KK_SetYield)
     std::vector<std::pair<std::string, uint8_t>> colorOverrides; // handle -> couleur (GPScript)
 

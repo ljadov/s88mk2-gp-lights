@@ -94,6 +94,15 @@ Boutons :
 Les couleurs sont enregistrées avec le rackspace, comme les réglages de n'importe
 quel plugin.
 
+### Couleur des boutons du haut
+
+La rangée « Boutons du haut (au repos) », au-dessus du clavier dans l'éditeur, règle la
+couleur au repos de chacun des 8 boutons au-dessus des écrans : clique un bouton
+(Ctrl+clic ou Maj+clic pour en prendre plusieurs), puis une couleur de la palette.
+« Éteint » éteint son voyant ; « Transparent » le remet au réglage du menu de
+l'extension. À l'appui, le voyant fait un éclair dans la même teinte, en nuance claire.
+Ces couleurs suivent la carte choisie, donc la variation, comme les couleurs des touches.
+
 ### Des couleurs différentes selon la variation (parties de chanson)
 
 Un rackspace peut contenir plusieurs Kontrol Lights Map : un par variation qui doit

@@ -390,6 +390,9 @@ void KontrolDevice::pollLiveMap()
     fOverlayReplace = replace;
     fOverlayActive = true;
     fPaused = yield; // case "Laisser les lumieres a Komplete Kontrol" cochee/decochee en direct
+    for (int k = 0; k < 8; ++k)
+        fButtonOverride[k] = b->buttons[k] <= livemap::kMaxColor ? b->buttons[k] : 0;
+    fLightsDirty = true;
     fDirty = true;
 #endif
 }
@@ -606,7 +609,20 @@ void KontrolDevice::writeButtonLights(bool force)
         frame.assign(kLedReportSize, 0);
         frame[0] = 0x80;
         for (int k = 0; k < 8; ++k)
-            frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? fActiveColor[k] : fIdleColor[k];
+        {
+            const uint8_t ov = fButtonOverride[k];
+            uint8_t idle = fIdleColor[k], active = fActiveColor[k];
+            if (ov == livemap::kForcedOff)
+                idle = 0;
+            else if (ov >= 4)
+            {
+                idle = ov;
+                // eclair : meme teinte en nuance claire ; si le repos est deja clair, blanc (ou blanc sombre)
+                const int hue = ov / 4;
+                active = static_cast<uint8_t>(ov % 4 != 3 ? hue * 4 + 3 : (hue == 17 ? 17 * 4 : 17 * 4 + 3));
+            }
+            frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? active : idle;
+        }
         fLightsDirty = false;
     }
     hid_write(fDev, frame.data(), frame.size());
@@ -628,5 +644,12 @@ void KontrolDevice::setButtonColors(int button, uint8_t idle, uint8_t active)
     for (int k = 0; k < 8; ++k)
         if (button < 0 || button == k)
             fIdleColor[k] = idle, fActiveColor[k] = active;
+    fLightsDirty = true;
+}
+
+void KontrolDevice::setButtonOverrides(const std::array<uint8_t, 8> &colors)
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    fButtonOverride = colors;
     fLightsDirty = true;
 }

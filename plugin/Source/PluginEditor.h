@@ -30,6 +30,9 @@ class MapEditor : public juce::AudioProcessorEditor, private juce::Timer
     int swatchAt(juce::Point<float>) const; // index de palette, ou -1
     juce::Rectangle<float> swatchBounds(int hue, int shade) const;
     void applyColor(int color);
+    juce::Rectangle<float> padBounds(int b) const; // boutons du haut 0..7
+    int padAt(juce::Point<float>) const;
+    std::set<int> padSelection;
     void selectRange(int a, int b);
     juce::String selectionText() const;
 

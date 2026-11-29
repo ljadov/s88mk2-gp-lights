@@ -20,7 +20,10 @@ struct Block
     uint8_t replaceZones;  // 1 = la carte remplace les zones (transparent = eteint)
     uint8_t colors[128];
     uint8_t yieldToKK; // 1 = laisser le light guide a Komplete Kontrol dans ce rackspace
+    // Couleur au repos des 8 boutons du haut : 0 = reglage du menu, 1 = eteint, 4..71 = couleur
+    uint8_t buttons[8];
 };
+constexpr int kFirstButtonParam = 130; // parametres 130..137 du plugin
 
 // Sens inverse : l'extension publie l'image des zones MIDI In du rackspace actif,
 // pour que l'editeur du plugin les affiche sous les touches transparentes.

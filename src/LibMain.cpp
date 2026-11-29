@@ -1,5 +1,6 @@
 #include "LibMain.h"
 #include "Palette.h"
+#include "LiveMap.h"
 
 #include <algorithm>
 #include <cctype>
@@ -599,12 +600,26 @@ bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool 
             fallback = h;
     }
     const std::string h = chosen.empty() ? fallback : chosen;
+    mapButtons.fill(0);
     if (h.empty())
     {
         if (logDetails)
             consoleLog("Kontrol Lights : aucune carte Kontrol Lights Map applicable (handle manquant ?)");
         return false;
     }
+    std::string buttonsLog;
+    for (int b = 0; b < 8; ++b)
+    {
+        const int idx = livemap::kFirstButtonParam + b;
+        int v = zones::parseNote(getPluginParameterText(h, idx, false));
+        if (v < 0 || v > 71)
+            v = static_cast<int>(std::lround(getPluginParameter(h, idx, false) * 71.0));
+        mapButtons[b] = static_cast<uint8_t>(std::clamp(v, 0, 71));
+        if (mapButtons[b] != 0)
+            buttonsLog += " " + std::to_string(b + 1) + "=" + (mapButtons[b] == 1 ? std::string("eteint") : palette::nameFr(mapButtons[b]));
+    }
+    if (logDetails && !buttonsLog.empty())
+        consoleLog("Kontrol Lights : boutons du haut dans la carte :" + buttonsLog);
 
     int painted = 0;
     for (int n = 0; n < 128; ++n)
@@ -637,6 +652,7 @@ void LibMain::refreshZones()
     bool replace = false, yield = false;
     const bool found = readNoteMap(map, replace, yield, false);
     device.setOverlay(map, replace, found);
+    device.setButtonOverrides(mapButtons);
     // Case "Laisser les lumieres a Komplete Kontrol" de la carte choisie pour cette variation.
     // On ne leve que la pause posee par une carte, pas celle d'un KK_SetYield du script.
     if (found && yield)
@@ -748,6 +764,7 @@ void LibMain::InvokeMenu(int index)
         bool replace = false, yield = false;
         const bool found = readNoteMap(map, replace, yield, true);
         device.setOverlay(map, replace, found);
+    device.setButtonOverrides(mapButtons);
         if (found && yield)
             device.setPaused(true);
         device.markLiveSeen();

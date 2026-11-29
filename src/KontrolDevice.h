@@ -66,6 +66,8 @@ class KontrolDevice
     void flashButtonLight(int button);
     // Couleurs des voyants (meme palette que le light guide) : au repos et allume/eclair. button -1 = tous.
     void setButtonColors(int button, uint8_t idle, uint8_t active);
+    // Couleurs au repos venant de la carte Kontrol Lights Map (0 = garder setButtonColors, 1 = eteint).
+    void setButtonOverrides(const std::array<uint8_t, 8> &colors);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
     int keyCount() const { return fKeyCount.load(); }
@@ -114,6 +116,7 @@ class KontrolDevice
     std::array<uint8_t, 8> fActiveColor{71, 71, 71, 71, 71, 71, 71, 71}; // blanc clair
     std::array<std::chrono::steady_clock::time_point, 8> fFlashUntil{};
     std::array<bool, 8> fFlashing{};
+    std::array<uint8_t, 8> fButtonOverride{};
     bool fLightsDirty = false;
     std::array<int, 8> fKnobRaw{};
     bool fKnobRawValid = false;

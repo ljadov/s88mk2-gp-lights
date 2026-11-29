@@ -41,6 +41,8 @@ class MapProcessor : public juce::AudioProcessor
     void setReplace(bool);
     bool getYield() const;
     void setYield(bool);
+    int getButtonColor(int button) const; // boutons du haut 0..7
+    void setButtonColor(int button, int color);
     void publishLive(); // envoie la carte a l'extension (edition en direct)
 
     juce::AudioProcessorValueTreeState state;

@@ -7,8 +7,10 @@
 
 namespace
 {
-constexpr int kW = 1000, kH = 380;
-constexpr float kKbX = 16, kKbY = 64, kWhiteH = 150, kBlackH = 94;
+constexpr int kW = 1000, kH = 424;
+constexpr float kPadY = 64, kPadH = 30;
+constexpr int kDY = 44; // decalage du bas de l'editeur sous la rangee des boutons du haut
+constexpr float kKbX = 16, kKbY = 64 + kDY, kWhiteH = 150, kBlackH = 94;
 const juce::Colour kBg(0xff1e1f24), kText(0xffe8e8ea), kQuiet(0xff9a9ca3), kSel(0xff4aa3ff);
 
 bool isBlack(int n)
@@ -157,7 +159,7 @@ int MapEditor::noteAt(juce::Point<float> pt) const
 
 juce::Rectangle<float> MapEditor::swatchBounds(int hue, int shade) const
 {
-    return {kKbX + (hue - 1) * 34.0f, 262.0f + (3 - shade) * 26.0f, 30.0f, 22.0f};
+    return {kKbX + (hue - 1) * 34.0f, 262.0f + kDY + (3 - shade) * 26.0f, 30.0f, 22.0f};
 }
 
 int MapEditor::swatchAt(juce::Point<float> pt) const
@@ -169,15 +171,33 @@ int MapEditor::swatchAt(juce::Point<float> pt) const
     return -1;
 }
 
+juce::Rectangle<float> MapEditor::padBounds(int b) const
+{
+    // Rangee des 8 boutons du haut, sur la largeur du clavier comme sur le S88
+    const float x0 = kKbX + 130.0f, w = (kW - kKbX - x0) / 8.0f;
+    return {x0 + b * w + 3.0f, kPadY, w - 6.0f, kPadH};
+}
+
+int MapEditor::padAt(juce::Point<float> pt) const
+{
+    for (int b = 0; b < 8; ++b)
+        if (padBounds(b).contains(pt))
+            return b;
+    return -1;
+}
+
 void MapEditor::selectRange(int a, int b)
 {
     selection.clear();
+    padSelection.clear();
     for (int n = std::min(a, b); n <= std::max(a, b); ++n)
         selection.insert(n);
 }
 
 void MapEditor::applyColor(int color)
 {
+    for (int b : padSelection)
+        proc.setButtonColor(b, color); // transparent (0) = reglage du menu de l'extension
     for (int n : selection)
         proc.setNoteColor(n, color);
     proc.publishLive();
@@ -192,9 +212,23 @@ void MapEditor::mouseDown(const juce::MouseEvent &e)
         applyColor(sw);
         return;
     }
+    if (const int b = padAt(pt); b >= 0)
+    {
+        selection.clear();
+        if (e.mods.isCtrlDown() || e.mods.isShiftDown())
+        {
+            if (!padSelection.erase(b))
+                padSelection.insert(b);
+        }
+        else
+            padSelection = {b};
+        repaint();
+        return;
+    }
     const int n = noteAt(pt);
     if (n < 0)
         return;
+    padSelection.clear();
     if (e.mods.isShiftDown() && anchor >= 0)
         selectRange(anchor, n);
     else if (e.mods.isCtrlDown())
@@ -227,6 +261,12 @@ void MapEditor::mouseMove(const juce::MouseEvent &e)
     juce::String t;
     if (const int sw = swatchAt(e.position); sw >= 0)
         t = u8("Couleur : ") + juce::String::fromUTF8(palette::labelFr(sw).c_str()) + u8("  (n° ") + juce::String(sw) + ")";
+    else if (const int b = padAt(e.position); b >= 0)
+    {
+        const int c = proc.getButtonColor(b);
+        t = u8("Bouton ") + juce::String(b + 1) + u8(" au repos : ") +
+            (c == 0 ? u8("réglage du menu de l'extension") : c == 1 ? u8("éteint") : juce::String::fromUTF8(palette::labelFr(c).c_str()));
+    }
     else if (const int n = noteAt(e.position); n >= 0)
     {
         const int c = proc.getNoteColor(n);
@@ -249,6 +289,9 @@ void MapEditor::mouseExit(const juce::MouseEvent &)
 
 juce::String MapEditor::selectionText() const
 {
+    if (!padSelection.empty())
+        return u8("Boutons du haut sélectionnés : ") + juce::String(static_cast<int>(padSelection.size())) +
+               u8(" (Transparent = réglage du menu)");
     if (selection.empty())
         return u8("Cliquez une touche, glissez ou Maj+clic pour une plage, Ctrl+clic pour ajouter des notes.");
     if (selection.size() == 1)
@@ -309,6 +352,23 @@ void MapEditor::paint(juce::Graphics &g)
             g.drawText(noteName(n), r.withTrimmedTop(r.getHeight() - 18), juce::Justification::centred);
         }
     };
+    // Boutons du haut : couleur au repos
+    g.setColour(kQuiet);
+    g.setFont(13.0f);
+    g.drawText(u8("Boutons du haut (au repos) :"), (int)kKbX, (int)kPadY, 140, (int)kPadH, juce::Justification::centredLeft);
+    for (int b = 0; b < 8; ++b)
+    {
+        const auto r = padBounds(b);
+        const int c = proc.getButtonColor(b);
+        g.setColour(c >= 4 ? displayColour(c) : juce::Colour(c == 1 ? 0xff000000 : 0xff2b2c31));
+        g.fillRoundedRectangle(r, 4.0f);
+        const bool sel = padSelection.count(b) > 0;
+        g.setColour(sel ? kSel : juce::Colour(0xff55575e));
+        g.drawRoundedRectangle(r, 4.0f, sel ? 2.5f : 1.0f);
+        g.setColour(c >= 4 && (c % 4) >= 2 ? juce::Colour(0xff1e1f24) : kText);
+        g.drawText(juce::String(b + 1) + (c == 0 ? u8("  (menu)") : juce::String()), r.toNearestInt(), juce::Justification::centred);
+    }
+
     for (int n = MapProcessor::kFirstKey; n <= MapProcessor::kLastKey; ++n)
         if (!isBlack(n))
             drawKey(n);
@@ -318,10 +378,10 @@ void MapEditor::paint(juce::Graphics &g)
 
     g.setColour(kQuiet);
     g.setFont(13.0f);
-    g.drawText(u8("Couleur à appliquer (lignes : clair, vif, moyen, sombre) :"), 16, 236, 380, 20,
+    g.drawText(u8("Couleur à appliquer (lignes : clair, vif, moyen, sombre) :"), 16, 236 + kDY, 380, 20,
                juce::Justification::left);
     g.setColour(kText);
-    g.drawText(hoverText, 400, 236, kW - 416, 20, juce::Justification::left);
+    g.drawText(hoverText, 400, 236 + kDY, kW - 416, 20, juce::Justification::left);
     for (int h = 1; h <= 17; ++h)
         for (int s = 0; s < 4; ++s)
         {
@@ -333,10 +393,10 @@ void MapEditor::paint(juce::Graphics &g)
 void MapEditor::resized()
 {
     const int x = 16 + 17 * 34 + 24;
-    transparentButton.setBounds(x, 262, 150, 28);
-    offButton.setBounds(x + 160, 262, 150, 28);
-    allButton.setBounds(x, 298, 150, 28);
-    clearButton.setBounds(x + 160, 298, 150, 28);
-    replaceToggle.setBounds(x, 330, 330, 22);
-    yieldToggle.setBounds(x, 352, 330, 22);
+    transparentButton.setBounds(x, 262 + kDY, 150, 28);
+    offButton.setBounds(x + 160, 262 + kDY, 150, 28);
+    allButton.setBounds(x, 298 + kDY, 150, 28);
+    clearButton.setBounds(x + 160, 298 + kDY, 150, 28);
+    replaceToggle.setBounds(x, 330 + kDY, 330, 22);
+    yieldToggle.setBounds(x, 352 + kDY, 330, 22);
 }
