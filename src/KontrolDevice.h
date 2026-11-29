@@ -53,7 +53,7 @@ class KontrolDevice
     int lowestNote() const { return fLowestNote.load(); }
 
     // Boutons rotatifs : en mode light guide (A0), le clavier n'envoie plus leurs CC en MIDI,
-    // il les envoie en HID (rapport 0xAA). Le gestionnaire recoit (bouton 0..7, delta brut).
+    // il les envoie en HID (rapport 0x01). Le gestionnaire recoit (bouton 0..7, delta brut).
     // Appele depuis le thread du peripherique, jamais pendant une pause (KK garde le clavier).
     using KnobHandler = std::function<void(int knob, int delta)>;
     void setKnobHandler(KnobHandler h);
@@ -98,5 +98,5 @@ class KontrolDevice
     bool fKnobRawValid = false;
     std::array<long, 8> fKnobTotal{};
     int fInputCount = 0;
-    std::string fLastInputHex[2]; // [0] = rapport 0xAA (boutons rotatifs), [1] = autre
+    std::string fLastInputHex[2]; // [0] = rapport 0x01 (boutons rotatifs), [1] = autre
 };

@@ -497,14 +497,15 @@ void KontrolDevice::readInput(int timeoutMs)
     {
         std::lock_guard<std::mutex> lock(fMutex);
         ++fInputCount;
-        const bool knobs = buf[0] == 0xAA && n >= 33;
+        // Rapport 0x01 (51 octets, vu sur un S88 MK2 sous Windows) : boutons, puis les 8 boutons
+        // rotatifs, un compteur 16 bits 0..999 par bouton aux octets 10, 12, ... 24.
+        const bool knobs = buf[0] == 0x01 && n >= 26;
         fLastInputHex[knobs ? 0 : 1] = hexBytes(buf, std::min(n, 64));
         if (!knobs)
             return;
-        // Rapport 0xAA : les 8 boutons rotatifs, un compteur par bouton aux octets 17, 19, ... 31
         for (int k = 0; k < 8; ++k)
         {
-            const int v = buf[17 + 2 * k] | (buf[18 + 2 * k] << 8);
+            const int v = buf[10 + 2 * k] | (buf[11 + 2 * k] << 8);
             if (fKnobRawValid && v != fKnobRaw[k])
             {
                 deltas[k] = knobDelta(fKnobRaw[k], v);
@@ -528,7 +529,7 @@ std::string KontrolDevice::inputReport() const
 {
     std::lock_guard<std::mutex> lock(fMutex);
     std::string s = std::to_string(fInputCount) + " rapport(s) HID recu(s) du clavier\n";
-    s += "  dernier rapport des boutons rotatifs (0xAA) : " +
+    s += "  dernier rapport des boutons rotatifs (0x01) : " +
          (fLastInputHex[0].empty() ? std::string("aucun") : fLastInputHex[0]) + "\n";
     s += "  dernier autre rapport : " + (fLastInputHex[1].empty() ? std::string("aucun") : fLastInputHex[1]) + "\n";
     s += "  cumul brut par bouton rotatif :";

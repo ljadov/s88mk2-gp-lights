@@ -250,15 +250,25 @@ void LibMain::findKnobMidiDevice()
         knobDevice = knobDeviceForced;
         return;
     }
-    // L'entree MIDI du clavier lui-meme (« Komplete Kontrol - 1 »), pas le port DAW.
+    // L'entree MIDI du clavier lui-meme, pas le port DAW ni la prise MIDI externe (EXT).
     std::string best;
+    int bestScore = 0;
     for (const auto &n : names)
     {
         const std::string f = palette::fold(n);
-        if (f.find("kontrol") == std::string::npos || f.find("daw") != std::string::npos)
+        if (f.find("kontrol") == std::string::npos)
             continue;
-        if (best.empty() || f.find("komplete kontrol") != std::string::npos)
-            best = n;
+        int score = 1;
+        if (palette::detail::findWord(f, "daw") != std::string::npos ||
+            palette::detail::findWord(f, "ext") != std::string::npos)
+            score = 0;
+        else if (f.find("komplete kontrol") != std::string::npos)
+            score = 2;
+        if (palette::detail::findWord(f, "mk2") != std::string::npos || palette::detail::findWord(f, "s88") != std::string::npos ||
+            palette::detail::findWord(f, "s61") != std::string::npos || palette::detail::findWord(f, "s49") != std::string::npos)
+            score += score > 0 ? 1 : 0;
+        if (score > bestScore)
+            best = n, bestScore = score;
     }
     knobDevice = best;
 }
@@ -595,6 +605,12 @@ void LibMain::InvokeMenu(int index)
                          std::to_string(knobs[i].channel) + "(" + std::to_string(knobs[i].value) + ")";
             }
             consoleLog(m);
+        }
+        {
+            std::string ins;
+            for (int i = 0; i < getMidiInDeviceCount(); ++i)
+                ins += "  " + getMidiInDeviceName(i) + "\n";
+            consoleLog("Kontrol Lights : entrees MIDI vues par Gig Performer :\n" + ins);
         }
         consoleLog("Kontrol Lights : diagnostic du rackspace courant");
         {
