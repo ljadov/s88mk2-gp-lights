@@ -627,6 +627,8 @@ void KontrolDevice::writeButtonLights(bool force)
                 const int hue = ov / 4;
                 active = static_cast<uint8_t>(ov % 4 != 3 ? hue * 4 + 3 : (hue == 17 ? 17 * 4 : 17 * 4 + 3));
             }
+            if (!fButtonVisible[k])
+                idle = active = 0;
             frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? active : idle;
         }
         fLightsDirty = false;
@@ -699,4 +701,14 @@ std::string KontrolDevice::buttonLightsReport() const
     }
 #endif
     return s;
+}
+
+void KontrolDevice::setButtonsVisible(const std::array<bool, 8> &visible)
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    if (fButtonVisible != visible)
+    {
+        fButtonVisible = visible;
+        fLightsDirty = true;
+    }
 }

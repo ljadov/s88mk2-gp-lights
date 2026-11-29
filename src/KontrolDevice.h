@@ -68,6 +68,8 @@ class KontrolDevice
     void setButtonColors(int button, uint8_t idle, uint8_t active);
     // Couleurs au repos venant de la carte Kontrol Lights Map (0 = garder setButtonColors, 1 = eteint).
     void setButtonOverrides(const std::array<uint8_t, 8> &colors);
+    // Boutons sans fonction (song part inexistante) : voyant eteint.
+    void setButtonsVisible(const std::array<bool, 8> &visible);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
     std::string buttonLightsReport() const;
@@ -118,6 +120,7 @@ class KontrolDevice
     std::array<std::chrono::steady_clock::time_point, 8> fFlashUntil{};
     std::array<bool, 8> fFlashing{};
     std::array<uint8_t, 8> fButtonOverride{};
+    std::array<bool, 8> fButtonVisible{true, true, true, true, true, true, true, true};
     std::string fLastLedFrame = "aucun";
     int fLiveUpdates = 0;
     bool fLightsDirty = false;

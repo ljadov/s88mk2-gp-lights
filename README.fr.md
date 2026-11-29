@@ -242,7 +242,13 @@ Le MIDI Learn de Gig Performer fonctionne donc comme avant.
 - Entrée MIDI qui reçoit les CC : détectée seule ; sinon `KK_SetKnobMidiDevice("Komplete Kontrol - 1")`.
 - Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
 
-Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
+**Song parts (par défaut) :** en mode setlist, les 8 boutons au-dessus des écrans
+choisissent les 8 premières song parts de la chanson en cours, sans réglage dans le
+Rig Manager. Un bouton est faiblement allumé si sa song part existe, vivement allumé
+quand elle est active, et éteint sinon. Pour revenir aux CC : **Extensions > Kontrol
+Lights : boutons du haut, alterner song parts / CC** (enregistré).
+
+En mode rackspace, ou avec l'option CC, les 8 boutons au-dessus des écrans sont renvoyés en CC : bouton 1 = CC 112 ...
 bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leurs voyants
 restent faiblement allumés en tout temps (blanc par défaut) et font un bref éclair à chaque appui.
 Ils utilisent la même charte de couleurs que les touches.
@@ -256,7 +262,8 @@ Réglages sans script, dans le menu **Extensions** de Gig Performer (le résulta
 s'affiche dans le Script Logger et est enregistré pour les prochaines séances) :
 - « couleur des boutons du haut, suivante / précédente » (les 17 couleurs de la charte) ;
 - « voyants des boutons au repos plus forts / plus faibles » (éteints, sombre, moyen, vif, clair) ;
-- « boutons du haut, alterner appui simple / bascule ».
+- « boutons du haut, alterner appui simple / bascule » ;
+- « boutons du haut, alterner song parts / CC ».
 
 Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
 est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.

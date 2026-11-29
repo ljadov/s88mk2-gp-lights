@@ -330,6 +330,8 @@ void LibMain::Initialization()
     registerCallback("OnRackspaceActivated");
     registerCallback("OnVariationChanged");
     registerCallback("OnSongPartChanged");
+    registerCallback("OnSongChanged");
+    registerCallback("OnModeChanged");
     registerCallback("OnMidiDeviceListChanged");
     loadSettings();
     device.setKnobHandler([this](int knob, int delta) { onKnob(knob, delta); });
@@ -378,6 +380,13 @@ void LibMain::OnMidiDeviceListChanged(std::vector<std::string> &, std::vector<st
 
 void LibMain::onButton(int button, bool pressed)
 {
+    if (setlistMode && button >= 0 && button < 8)
+    {
+        // Mode song parts : un appui choisit la song part ; le voyant suit OnSongPartChanged.
+        if (pressed && button < songPartCount)
+            switchToSongPart(button);
+        return;
+    }
     uint8_t msg[3];
     std::string dev;
     bool light;
@@ -457,6 +466,7 @@ int LibMain::RequestGPScriptFunctionSignatureList(GPScript_AllowedLocations, Ext
 void LibMain::OnOpen()
 {
     findKnobMidiDevice();
+    updateSongButtons();
     consoleLog(device.isConnected()
                    ? std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.modelName() + tr(" connecte", " connected")
                    : std::string(tr("Kontrol Lights : clavier MK2 non trouve. Nouvel essai toutes les 2 s ; "
@@ -487,8 +497,57 @@ void LibMain::OnVariationChanged(int, int)
         refreshZones();
 }
 
+void LibMain::OnSongChanged(int, int)
+{
+    updateSongButtons();
+}
+
+void LibMain::OnModeChanged(int)
+{
+    updateSongButtons();
+}
+
+void LibMain::updateSongButtons()
+{
+    std::array<bool, 8> visible;
+    visible.fill(true);
+    const bool setlist = songPartButtons && inSetlistMode();
+    int count = 0, current = -1;
+    if (setlist)
+    {
+        const int song = getCurrentSongIndex();
+        count = song >= 0 ? getSongpartCount(song) : 0;
+        current = getCurrentSongpartIndex();
+        for (int k = 0; k < 8; ++k)
+            visible[k] = k < count;
+    }
+    const bool wasSetlist = setlistMode.exchange(setlist);
+    songPartCount = count;
+    if (wasSetlist && !setlist) // retour aux CC : voyants au repos
+    {
+        {
+            std::lock_guard<std::mutex> lock(knobMutex);
+            for (auto &b : buttons)
+                b.state = false;
+        }
+        for (int k = 0; k < 8; ++k)
+            device.setButtonLight(k, false);
+    }
+    device.setButtonsVisible(visible);
+    {
+        std::lock_guard<std::mutex> lock(knobMutex);
+        for (int k = 0; k < 8; ++k)
+            if (setlist)
+                buttons[k].state = (k == current);
+    }
+    if (setlist)
+        for (int k = 0; k < 8; ++k)
+            device.setButtonLight(k, k == current);
+}
+
 void LibMain::OnSongPartChanged(int, int)
 {
+    updateSongButtons();
     if (autoZones)
         refreshZones();
 }
@@ -718,7 +777,7 @@ void LibMain::refreshZones()
 
 int LibMain::GetMenuCount()
 {
-    return 9;
+    return 10;
 }
 
 std::string LibMain::GetMenuName(int index)
@@ -733,6 +792,7 @@ std::string LibMain::GetMenuName(int index)
     case 6: return tr("Kontrol Lights : voyants des boutons au repos plus forts", "Kontrol Lights: idle button lights brighter");
     case 7: return tr("Kontrol Lights : voyants des boutons au repos plus faibles", "Kontrol Lights: idle button lights dimmer");
     case 8: return tr("Kontrol Lights : boutons du haut, alterner appui simple / bascule", "Kontrol Lights: top buttons, switch single press / toggle");
+    case 9: return tr("Kontrol Lights : boutons du haut, alterner song parts / CC", "Kontrol Lights: top buttons, switch song parts / CC");
     default: return tr("Kontrol Lights : diagnostic des blocs MIDI In (console)", "Kontrol Lights: diagnostics (Script Logger)");
     }
 }
@@ -780,6 +840,10 @@ void LibMain::InvokeMenu(int index)
                          std::to_string(knobs[i].channel) + "(" + std::to_string(knobs[i].value) + ")";
             }
             m += tr("\nKontrol Lights : boutons du haut :", "\nKontrol Lights: top buttons:");
+            if (setlistMode)
+                m += tr(" song parts (", " song parts (") + std::to_string(songPartCount.load()) + tr(" dans cette chanson) ;", " in this song);");
+            else if (songPartButtons)
+                m += tr(" song parts en mode setlist, sinon", " song parts in setlist mode, otherwise");
             for (int i = 0; i < 8; ++i)
                 m += " " + std::to_string(i + 1) + "=CC" + std::to_string(buttons[i].cc) + "/c" +
                      std::to_string(buttons[i].channel) + (buttons[i].toggle ? tr("(bascule)", "(toggle)") : "");
@@ -856,6 +920,8 @@ void LibMain::loadSettings()
             buttonHue = std::clamp(v, 1, 17);
         else if (key == "buttonIdle")
             buttonIdle = std::clamp(v, 0, 4);
+        else if (key == "songPartButtons")
+            songPartButtons = v != 0;
         else if (key == "buttonToggle")
             buttonToggleAll = v != 0;
     }
@@ -873,7 +939,7 @@ void LibMain::applyButtonColors()
 void LibMain::saveSettings()
 {
     std::ofstream out(settingsPath());
-    out << "buttonHue=" << buttonHue << "\nbuttonIdle=" << buttonIdle << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\n";
+    out << "buttonHue=" << buttonHue << "\nbuttonIdle=" << buttonIdle << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\nsongPartButtons=" << (songPartButtons ? 1 : 0) << "\n";
 }
 
 void LibMain::adjustSetting(int index)
@@ -893,6 +959,12 @@ void LibMain::adjustSetting(int index)
             static const char *kIdleEn[] = {"off", "dark", "medium", "bright", "light"};
             msg = std::string(tr("voyants au repos : ", "idle lights: ")) + (lang::french() ? kIdleFr : kIdleEn)[buttonIdle];
         }
+        else if (index == 9)
+        {
+            songPartButtons = !songPartButtons;
+            msg = songPartButtons ? tr("boutons du haut : song parts (en mode setlist)", "top buttons: song parts (in setlist mode)")
+                                  : tr("boutons du haut : CC MIDI", "top buttons: MIDI CC");
+        }
         else if (index == 8)
         {
             buttonToggleAll = !buttonToggleAll;
@@ -902,9 +974,11 @@ void LibMain::adjustSetting(int index)
                                   : tr("boutons du haut en appui simple (127 a chaque appui)", "top buttons in single press mode (127 on each press)");
         }
     }
-    if (index == 8)
+    if (index == 8 || index == 9)
         for (int k = 0; k < 8; ++k)
             device.setButtonLight(k, false);
+    if (index == 9)
+        updateSongButtons();
     applyButtonColors();
     saveSettings();
     consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + msg + tr(" (enregistre)", " (saved)"));

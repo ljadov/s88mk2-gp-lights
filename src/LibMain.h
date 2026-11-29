@@ -1,6 +1,7 @@
 #pragma once
 #include "KontrolDevice.h"
 #include "Zones.h"
+#include <atomic>
 #include <mutex>
 #include "gigperformer/sdk/GigPerformerAPI.h"
 
@@ -21,6 +22,14 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void OnRackspaceActivated() override;
     void OnVariationChanged(int oldIndex, int newIndex) override;
     void OnSongPartChanged(int oldIndex, int newIndex) override;
+    void OnSongChanged(int oldIndex, int newIndex) override;
+    void OnModeChanged(int mode) override;
+    // Mode "song parts" : les 8 boutons du haut choisissent les 8 premieres song parts
+    // de la chanson (en mode setlist). Voyant sombre = song part existante, vif = song part active.
+    void updateSongButtons();
+    bool songPartButtons = true;
+    std::atomic<bool> setlistMode{false};
+    std::atomic<int> songPartCount{0};
     void OnMidiDeviceListChanged(std::vector<std::string> &inputs, std::vector<std::string> &outputs) override;
 
     // Boutons rotatifs -> CC MIDI injectes dans GP (le clavier ne les envoie plus en MIDI

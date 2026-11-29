@@ -243,7 +243,12 @@ Gig Performer's MIDI Learn works as before.
 The keyboard screens can't show the knob values in this mode: they are drawn by the
 Native Instruments software only. Use Gig Performer widgets to see the values.
 
-The 8 buttons above the screens are also sent as CCs: button 1 = CC 112 ...
+**Song parts (default):** in setlist mode, the 8 buttons above the screens pick the
+first 8 song parts of the current song, with no Rig Manager setup. A button is dimly lit
+when its song part exists, brightly lit when that part is selected, and off otherwise.
+Switch with **Extensions > Kontrol Lights: top buttons, switch song parts / CC** (saved).
+
+In rackspace mode, or with the CC option, the 8 buttons above the screens are sent as CCs: button 1 = CC 112 ...
 button 8 = CC 119, channel 1, one value (127) on each press and nothing on release.
 Their lights stay dimly lit at all times (white by default) and flash briefly on each
 press. They use the same color chart as the keys.
@@ -257,7 +262,8 @@ Settings without a script, in Gig Performer's **Extensions** menu (the result sh
 in the Script Logger and is saved for next time):
 - "top button color, next / previous" (the 17 colors of the chart);
 - "idle button lights brighter / dimmer" (off, dark, medium, bright, light);
-- "top buttons, switch single press / toggle".
+- "top buttons, switch single press / toggle";
+- "top buttons, switch song parts / CC".
 
 The CCs are not passed on when "Leave the lights to Komplete Kontrol" is ticked
 (or `KK_SetYield(true)`), since the keyboard then sends them itself.
