@@ -602,7 +602,7 @@ void KontrolDevice::writeButtonLights(bool force)
         frame.assign(kLedReportSize, 0);
         frame[0] = 0x80;
         for (int k = 0; k < 8; ++k)
-            frame[1 + kTopLedOffset + k] = fButtonLights[k] ? 0xFF : 0x00;
+            frame[kTopLedOffset + k] = fButtonLights[k] ? 0xFF : 0x00;
         fLightsDirty = false;
     }
     hid_write(fDev, frame.data(), frame.size());
