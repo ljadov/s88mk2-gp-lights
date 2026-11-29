@@ -22,6 +22,7 @@ class MapEditor : public juce::AudioProcessorEditor, private juce::Timer
     void timerCallback() override;
     void readZones();
     std::array<uint8_t, 128> zones{}; // zones MIDI In publiees par l'extension
+    std::array<uint8_t, 8> buttonDefaults{}; // couleur au repos des boutons selon le menu de l'extension
     bool zonesKnown = false;
     void *zonesMapping = nullptr;
     const void *zonesView = nullptr;

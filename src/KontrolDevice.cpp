@@ -422,6 +422,7 @@ void KontrolDevice::publishZones(const std::array<uint8_t, 128> &colorsByNote)
     MemoryBarrier();
     b->magic = livemap::kZonesMagic;
     std::copy(colorsByNote.begin(), colorsByNote.end(), b->colors);
+    std::copy(fIdleColor.begin(), fIdleColor.end(), b->buttonIdle);
     MemoryBarrier();
     b->seq = seq + 1u;
 #else
@@ -651,6 +652,18 @@ void KontrolDevice::setButtonColors(int button, uint8_t idle, uint8_t active)
         if (button < 0 || button == k)
             fIdleColor[k] = idle, fActiveColor[k] = active;
     fLightsDirty = true;
+#ifdef _WIN32
+    if (fZonesView) // l'editeur du plugin montre ces couleurs hachurees
+    {
+        auto *b = static_cast<livemap::ZonesBlock *>(fZonesView);
+        const uint32_t seq = b->seq | 1u;
+        b->seq = seq;
+        MemoryBarrier();
+        std::copy(fIdleColor.begin(), fIdleColor.end(), b->buttonIdle);
+        MemoryBarrier();
+        b->seq = seq + 1u;
+    }
+#endif
 }
 
 void KontrolDevice::setButtonOverrides(const std::array<uint8_t, 8> &colors)

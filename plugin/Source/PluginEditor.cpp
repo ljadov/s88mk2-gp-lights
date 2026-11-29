@@ -121,9 +121,12 @@ void MapEditor::readZones()
         return;
     std::array<uint8_t, 128> tmp;
     std::copy(b->colors, b->colors + 128, tmp.begin());
+    std::array<uint8_t, 8> btn;
+    std::copy(b->buttonIdle, b->buttonIdle + 8, btn.begin());
     if (b->seq == seq)
     {
         zones = tmp;
+        buttonDefaults = btn;
         zonesKnown = true;
     }
 #endif
@@ -265,7 +268,7 @@ void MapEditor::mouseMove(const juce::MouseEvent &e)
     {
         const int c = proc.getButtonColor(b);
         t = u8("Bouton ") + juce::String(b + 1) + u8(" au repos : ") +
-            (c == 0 ? u8("réglage du menu de l'extension") : c == 1 ? u8("éteint") : juce::String::fromUTF8(palette::labelFr(c).c_str()));
+            (c == 0 ? u8("réglage du menu de l'extension") + (buttonDefaults[b] >= 4 ? u8(" (") + juce::String::fromUTF8(palette::labelFr(buttonDefaults[b]).c_str()) + ")" : juce::String()) : c == 1 ? u8("éteint") : juce::String::fromUTF8(palette::labelFr(c).c_str()));
     }
     else if (const int n = noteAt(e.position); n >= 0)
     {
@@ -355,18 +358,31 @@ void MapEditor::paint(juce::Graphics &g)
     // Boutons du haut : couleur au repos
     g.setColour(kQuiet);
     g.setFont(13.0f);
-    g.drawText(u8("Boutons du haut (au repos) :"), (int)kKbX, (int)kPadY, 196, (int)kPadH, juce::Justification::centredLeft);
+    g.drawFittedText(u8("Boutons du haut\n(au repos) :"), (int)kKbX, (int)kPadY - 4, 190, (int)kPadH + 8,
+                     juce::Justification::centredLeft, 2, 1.0f);
     for (int b = 0; b < 8; ++b)
     {
         const auto r = padBounds(b);
         const int c = proc.getButtonColor(b);
-        g.setColour(c >= 4 ? displayColour(c) : juce::Colour(c == 1 ? 0xff000000 : 0xff2b2c31));
+        const bool showDefault = c == 0 && buttonDefaults[b] >= 4;
+        g.setColour(c >= 4 ? displayColour(c) : showDefault ? displayColour(buttonDefaults[b]) : juce::Colour(c == 1 ? 0xff000000 : 0xff2b2c31));
         g.fillRoundedRectangle(r, 4.0f);
+        if (showDefault)
+        {
+            // Hachures : couleur venant du menu de l'extension, pas de la carte
+            g.saveState();
+            g.reduceClipRegion(r.reduced(2.0f).toNearestInt());
+            g.setColour(juce::Colours::black.withAlpha(0.35f));
+            for (float d = -r.getHeight(); d < r.getWidth(); d += 7.0f)
+                g.drawLine(r.getX() + d, r.getBottom(), r.getX() + d + r.getHeight(), r.getY(), 1.2f);
+            g.restoreState();
+        }
         const bool sel = padSelection.count(b) > 0;
         g.setColour(sel ? kSel : juce::Colour(0xff55575e));
         g.drawRoundedRectangle(r, 4.0f, sel ? 2.5f : 1.0f);
-        g.setColour(c >= 4 && (c % 4) >= 2 ? juce::Colour(0xff1e1f24) : kText);
-        g.drawText(juce::String(b + 1) + (c == 0 ? u8("  (menu)") : juce::String()), r.toNearestInt(), juce::Justification::centred);
+        const int shown = c >= 4 ? c : showDefault ? buttonDefaults[b] : 0;
+        g.setColour(shown >= 4 && (shown % 4) >= 2 ? juce::Colour(0xff1e1f24) : kText);
+        g.drawText(juce::String(b + 1), r.toNearestInt(), juce::Justification::centred);
     }
 
     for (int n = MapProcessor::kFirstKey; n <= MapProcessor::kLastKey; ++n)

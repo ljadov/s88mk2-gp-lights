@@ -101,6 +101,7 @@ couleur au repos de chacun des 8 boutons au-dessus des écrans : clique un bouto
 (Ctrl+clic ou Maj+clic pour en prendre plusieurs), puis une couleur de la palette.
 « Éteint » éteint son voyant ; « Transparent » le remet au réglage du menu de
 l'extension. À l'appui, le voyant fait un éclair dans la même teinte, en nuance claire.
+Un bouton laissé au réglage du menu est dessiné hachuré, dans la couleur du menu.
 Ces couleurs suivent la carte choisie, donc la variation, comme les couleurs des touches.
 
 ### Des couleurs différentes selon la variation (parties de chanson)

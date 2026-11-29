@@ -35,5 +35,6 @@ struct ZonesBlock
     uint32_t magic;
     volatile uint32_t seq; // impair = ecriture en cours
     uint8_t colors[128];   // couleur de palette par note (0 = aucune zone)
+    uint8_t buttonIdle[8]; // couleur au repos des boutons du haut selon le menu de l'extension
 };
 } // namespace livemap
