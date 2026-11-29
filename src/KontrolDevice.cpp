@@ -439,6 +439,10 @@ void KontrolDevice::waitAndRead(std::chrono::milliseconds maxWait, bool stopWhen
         if (stopWhenDirty)
         {
             std::lock_guard<std::mutex> lock(fMutex);
+            const auto now = std::chrono::steady_clock::now();
+            for (int k = 0; k < 8; ++k)
+                if (fFlashing[k] && now >= fFlashUntil[k])
+                    fFlashing[k] = false, fLightsDirty = true; // fin de l'eclair
             if ((fDirty || fLightsDirty) && !fPaused)
                 return;
         }
@@ -602,8 +606,25 @@ void KontrolDevice::writeButtonLights(bool force)
         frame.assign(kLedReportSize, 0);
         frame[0] = 0x80;
         for (int k = 0; k < 8; ++k)
-            frame[kTopLedOffset + k] = fButtonLights[k] ? 0xFF : 0x00;
+            frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? 0xFF : fDimLevel;
         fLightsDirty = false;
     }
     hid_write(fDev, frame.data(), frame.size());
+}
+
+void KontrolDevice::flashButtonLight(int button)
+{
+    if (button < 0 || button > 7)
+        return;
+    std::lock_guard<std::mutex> lock(fMutex);
+    fFlashing[button] = true;
+    fFlashUntil[button] = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
+    fLightsDirty = true;
+}
+
+void KontrolDevice::setButtonDimLevel(int level)
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    fDimLevel = static_cast<uint8_t>(std::clamp(level, 0, 255));
+    fLightsDirty = true;
 }

@@ -62,6 +62,10 @@ class KontrolDevice
     void setButtonHandler(ButtonHandler h);
     // Voyant d'un des 8 boutons du haut (0..7). Rien n'est envoye tant qu'aucun voyant n'a ete regle.
     void setButtonLight(int button, bool on);
+    // Eclair bref (plein eclat) sur le voyant d'un bouton du haut, puis retour a son etat.
+    void flashButtonLight(int button);
+    // Intensite des voyants eteints : 0 = eteints, sinon octet envoye au clavier (0x11 par defaut, faible).
+    void setButtonDimLevel(int level);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
     int keyCount() const { return fKeyCount.load(); }
@@ -105,7 +109,10 @@ class KontrolDevice
     bool fButtonsValid = false;
     std::string fLastButton = "aucun";
     std::array<bool, 8> fButtonLights{};
-    bool fLightsUsed = false;
+    bool fLightsUsed = true; // voyants faiblement allumes des le depart
+    uint8_t fDimLevel = 0x11;
+    std::array<std::chrono::steady_clock::time_point, 8> fFlashUntil{};
+    std::array<bool, 8> fFlashing{};
     bool fLightsDirty = false;
     std::array<int, 8> fKnobRaw{};
     bool fKnobRawValid = false;

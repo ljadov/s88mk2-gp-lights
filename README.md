@@ -229,12 +229,13 @@ Le MIDI Learn de Gig Performer fonctionne donc comme avant.
 - Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
 
 Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
-bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leur voyant
-s'allume pendant l'appui.
+bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leurs voyants
+restent faiblement allumés en tout temps et font un bref éclair à chaque appui.
 
 - Autres numéros : `KK_SetButtonCC(1, 80, 1)` (bouton, CC, canal).
 - Mode bascule (un appui = 127, l'appui suivant = 0, voyant allumé à 127) : `KK_SetButtonToggle(1, true)`.
 - Allumer ou éteindre un voyant depuis un script : `KK_SetButtonLight(1, true)`.
+- Intensité au repos : `KK_SetButtonDim(17)` (par défaut ; 0 = éteints, plus grand = plus fort).
 
 Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
 est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.
@@ -265,6 +266,7 @@ Utilisables dans les scripts de rackspace, de chanson, de gig et les scriptlets.
 | `KK_SetYield(bool)` | `true` : laisse le light guide au plugin Komplete Kontrol dans ce rackspace |
 | `KK_SetButtonCC(button, cc, channel)` | bouton du haut 1 à 8 → CC et canal (par défaut CC 112 à 119, canal 1) |
 | `KK_SetButtonToggle(button, bool)` | `true` : chaque appui bascule entre 127 et 0 |
+| `KK_SetButtonDim(level)` | intensité des voyants au repos (17 par défaut, 0 = éteints) |
 | `KK_SetButtonLight(button, bool)` | allume ou éteint le voyant d'un bouton du haut |
 | `KK_SetKnobCC(knob, cc, channel)` | bouton rotatif 1 à 8 → CC et canal (par défaut CC 14 à 21, canal 1) |
 | `KK_SetKnobSensitivity(n)` | sensibilité des boutons rotatifs (4 par défaut, plus petit = plus rapide) |

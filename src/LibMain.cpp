@@ -201,6 +201,11 @@ void KK_SetButtonLight(GPRuntimeEngine *vm)
     gLib->device.setButtonLight(b - 1, on);
 }
 
+void KK_SetButtonDim(GPRuntimeEngine *vm)
+{
+    gLib->device.setButtonDimLevel(GP_VM_PopInteger(vm));
+}
+
 ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetKey", "note : integer, color : integer", "",
      "Allume une touche du light guide (color = index de palette MK2, 0 = eteint)", KK_SetKey},
@@ -232,6 +237,8 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
      "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 a chaque appui, rien au relachement", KK_SetButtonToggle},
     {"KK_SetButtonLight", "button : integer, on : boolean", "",
      "Allume ou eteint le voyant d'un bouton du haut (et fixe son etat en mode bascule)", KK_SetButtonLight},
+    {"KK_SetButtonDim", "level : integer", "",
+     "Intensite des voyants des boutons du haut au repos : 0 = eteints, 17 par defaut (faible), jusqu'a 255", KK_SetButtonDim},
     {"KK_SetKnobCC", "knob : integer, cc : integer, channel : integer", "",
      "Bouton rotatif 1..8 -> numero de CC et canal MIDI 1..16 (par defaut CC 14..21, canal 1)", KK_SetKnobCC},
     {"KK_SetKnobsToMidi", "enabled : boolean", "",
@@ -325,7 +332,7 @@ void LibMain::onButton(int button, bool pressed)
     uint8_t msg[3];
     std::string dev;
     bool light;
-    bool send = true;
+    bool flash = false;
     {
         std::lock_guard<std::mutex> lock(knobMutex);
         if (!knobsToMidi || knobDevice.empty() || button < 0 || button > 7)
@@ -342,23 +349,23 @@ void LibMain::onButton(int button, bool pressed)
         }
         else
         {
-            // Une seule valeur par appui, rien au relachement (le voyant s'eteint seulement).
+            // Une seule valeur par appui, rien au relachement ; le voyant fait un bref eclair.
             if (!pressed)
-            {
-                send = false;
-                light = false;
-            }
+                return;
             value = 127;
-            light = pressed;
+            light = false;
+            flash = true;
         }
         msg[0] = static_cast<uint8_t>(0xB0 | (b.channel - 1));
         msg[1] = static_cast<uint8_t>(b.cc);
         msg[2] = static_cast<uint8_t>(value);
         dev = knobDevice;
     }
-    device.setButtonLight(button, light);
-    if (send)
-        injectMidiMessageToMidiInputDevice(dev, msg, 3);
+    if (flash)
+        device.flashButtonLight(button);
+    else
+        device.setButtonLight(button, light);
+    injectMidiMessageToMidiInputDevice(dev, msg, 3);
 }
 
 void LibMain::onKnob(int knob, int delta)
