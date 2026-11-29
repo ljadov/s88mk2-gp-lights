@@ -1,6 +1,7 @@
 #pragma once
 #include "KontrolDevice.h"
 #include "Zones.h"
+#include <mutex>
 #include "gigperformer/sdk/GigPerformerAPI.h"
 
 class LibMain : public gigperformer::sdk::GigPerformerAPI
@@ -20,6 +21,12 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void OnRackspaceActivated() override;
     void OnVariationChanged(int oldIndex, int newIndex) override;
     void OnSongPartChanged(int oldIndex, int newIndex) override;
+    void OnMidiDeviceListChanged(std::vector<std::string> &inputs, std::vector<std::string> &outputs) override;
+
+    // Boutons rotatifs -> CC MIDI injectes dans GP (le clavier ne les envoie plus en MIDI
+    // tant que l'extension pilote le light guide).
+    void onKnob(int knob, int delta);
+    void findKnobMidiDevice();
 
     // Lit les blocs MIDI In du rackspace courant et affiche leurs zones.
     void refreshZones();
@@ -38,4 +45,18 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     int zoneShade = 2;          // luminosité 0..3
     bool pausedByMap = false; // pause posee par la case du plugin (et non par KK_SetYield)
     std::vector<std::pair<std::string, uint8_t>> colorOverrides; // handle -> couleur (GPScript)
+
+    struct Knob
+    {
+        int cc;
+        int channel; // 1..16
+        int value = 0;
+        int accum = 0;
+    };
+    std::mutex knobMutex;
+    std::array<Knob, 8> knobs{{{14, 1}, {15, 1}, {16, 1}, {17, 1}, {18, 1}, {19, 1}, {20, 1}, {21, 1}}};
+    bool knobsToMidi = true;
+    int knobDivisor = 4;           // unites brutes par pas de CC (plus petit = plus sensible)
+    std::string knobDevice;        // entree MIDI de GP ou injecter les CC
+    std::string knobDeviceForced;  // choisie par KK_SetKnobMidiDevice
 };

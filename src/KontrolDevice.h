@@ -9,6 +9,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -50,12 +51,22 @@ class KontrolDevice
     // Publie l'image des zones pour l'editeur du plugin Kontrol Lights Map (Windows).
     void publishZones(const std::array<uint8_t, 128> &colorsByNote);
     int lowestNote() const { return fLowestNote.load(); }
+
+    // Boutons rotatifs : en mode light guide (A0), le clavier n'envoie plus leurs CC en MIDI,
+    // il les envoie en HID (rapport 0xAA). Le gestionnaire recoit (bouton 0..7, delta brut).
+    // Appele depuis le thread du peripherique, jamais pendant une pause (KK garde le clavier).
+    using KnobHandler = std::function<void(int knob, int delta)>;
+    void setKnobHandler(KnobHandler h);
+    // Derniers rapports HID recus (diagnostic)
+    std::string inputReport() const;
     int keyCount() const { return fKeyCount.load(); }
 
   private:
     void run();
     bool tryOpen();
     void closeDevice();
+    void readInput(int timeoutMs); // lit un rapport HID entrant, s'il y en a un
+    void waitAndRead(std::chrono::milliseconds maxWait, bool stopWhenDirty);
 
     hid_device_ *fDev = nullptr;
     std::array<uint8_t, kMaxKeys> fKeys{};
@@ -82,4 +93,10 @@ class KontrolDevice
     std::string fLastError;
     std::string fProbeReport = "(pas encore de recherche)";
     std::thread fThread;
+    KnobHandler fKnobHandler;
+    std::array<int, 8> fKnobRaw{};
+    bool fKnobRawValid = false;
+    std::array<long, 8> fKnobTotal{};
+    int fInputCount = 0;
+    std::string fLastInputHex[2]; // [0] = rapport 0xAA (boutons rotatifs), [1] = autre
 };

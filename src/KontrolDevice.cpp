@@ -8,6 +8,7 @@
 #include <chrono>
 #include <hidapi.h>
 #include <algorithm>
+#include <cstdlib>
 #include <cstdio>
 #include <vector>
 
@@ -208,6 +209,7 @@ bool KontrolDevice::tryOpen()
             std::lock_guard<std::mutex> lock(fMutex);
             fModel = c.model->name;
             fDirty = true; // renvoyer l'etat courant apres (re)connexion
+            fKnobRawValid = false; // nouvelle reference pour les boutons rotatifs
         }
         fConnected = true;
         ok = true;
@@ -247,10 +249,11 @@ void KontrolDevice::run()
 
         std::vector<unsigned char> frame;
         {
-            std::unique_lock<std::mutex> lock(fMutex);
             // Reaffirmation : meme sans changement, on renvoie l'image regulierement, pour
             // reprendre la main si Komplete Kontrol (NIHIA) a ecrit sur le light guide entre-temps.
-            fCv.wait_for(lock, kReassertInterval, [this] { return (fDirty && !fPaused) || !fRunning; });
+            // Pendant l'attente, on lit les boutons rotatifs.
+            waitAndRead(kReassertInterval, true);
+            std::unique_lock<std::mutex> lock(fMutex);
             if (!fRunning)
                 break;
             if (fPaused)
@@ -301,7 +304,7 @@ void KontrolDevice::run()
             fDirty = true;
             continue;
         }
-        std::this_thread::sleep_for(kFrameInterval); // limite le debit USB
+        waitAndRead(kFrameInterval, false); // limite le debit USB, en lisant les boutons
     }
 }
 
@@ -417,4 +420,119 @@ void KontrolDevice::publishZones(const std::array<uint8_t, 128> &colorsByNote)
 #else
     (void)colorsByNote;
 #endif
+}
+
+void KontrolDevice::setKnobHandler(KnobHandler h)
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    fKnobHandler = std::move(h);
+}
+
+void KontrolDevice::waitAndRead(std::chrono::milliseconds maxWait, bool stopWhenDirty)
+{
+    const auto deadline = std::chrono::steady_clock::now() + maxWait;
+    while (fRunning && fDev)
+    {
+        if (stopWhenDirty)
+        {
+            std::lock_guard<std::mutex> lock(fMutex);
+            if (fDirty && !fPaused)
+                return;
+        }
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (left.count() <= 0)
+            return;
+        readInput(static_cast<int>(std::min<long long>(left.count(), 5)));
+    }
+}
+
+namespace
+{
+std::string hexBytes(const unsigned char *b, int n)
+{
+    std::string s;
+    char tmp[4];
+    for (int i = 0; i < n; ++i)
+    {
+        snprintf(tmp, sizeof(tmp), "%02X ", b[i]);
+        s += tmp;
+    }
+    return s;
+}
+
+// Plus petit ecart entre deux lectures d'un compteur de bouton rotatif, quel que soit
+// son format : 16 bits, 0..999 qui reboucle, ou 8 bits seuls.
+int knobDelta(int oldV, int newV)
+{
+    const int d16 = static_cast<int16_t>(static_cast<uint16_t>(newV - oldV));
+    int best = d16;
+    auto consider = [&](int d) {
+        if (std::abs(d) < std::abs(best))
+            best = d;
+    };
+    if (oldV < 1000 && newV < 1000)
+    {
+        consider(d16 - 1000);
+        consider(d16 + 1000);
+    }
+    consider(static_cast<int8_t>(static_cast<uint8_t>((newV & 0xFF) - (oldV & 0xFF))));
+    return best;
+}
+} // namespace
+
+void KontrolDevice::readInput(int timeoutMs)
+{
+    unsigned char buf[256];
+    const int n = hid_read_timeout(fDev, buf, sizeof(buf), timeoutMs);
+    if (n <= 0)
+    {
+        if (n < 0 && timeoutMs > 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(timeoutMs)); // lecture impossible : ne pas boucler a vide
+        return;
+    }
+
+    std::array<int, 8> deltas{};
+    bool any = false;
+    KnobHandler handler;
+    {
+        std::lock_guard<std::mutex> lock(fMutex);
+        ++fInputCount;
+        const bool knobs = buf[0] == 0xAA && n >= 33;
+        fLastInputHex[knobs ? 0 : 1] = hexBytes(buf, std::min(n, 64));
+        if (!knobs)
+            return;
+        // Rapport 0xAA : les 8 boutons rotatifs, un compteur par bouton aux octets 17, 19, ... 31
+        for (int k = 0; k < 8; ++k)
+        {
+            const int v = buf[17 + 2 * k] | (buf[18 + 2 * k] << 8);
+            if (fKnobRawValid && v != fKnobRaw[k])
+            {
+                deltas[k] = knobDelta(fKnobRaw[k], v);
+                fKnobTotal[k] += deltas[k];
+                any = any || deltas[k] != 0;
+            }
+            fKnobRaw[k] = v;
+        }
+        fKnobRawValid = true;
+        if (!any || fPaused)
+            return;
+        handler = fKnobHandler;
+    }
+    if (handler)
+        for (int k = 0; k < 8; ++k)
+            if (deltas[k] != 0)
+                handler(k, deltas[k]);
+}
+
+std::string KontrolDevice::inputReport() const
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    std::string s = std::to_string(fInputCount) + " rapport(s) HID recu(s) du clavier\n";
+    s += "  dernier rapport des boutons rotatifs (0xAA) : " +
+         (fLastInputHex[0].empty() ? std::string("aucun") : fLastInputHex[0]) + "\n";
+    s += "  dernier autre rapport : " + (fLastInputHex[1].empty() ? std::string("aucun") : fLastInputHex[1]) + "\n";
+    s += "  cumul brut par bouton rotatif :";
+    for (int k = 0; k < 8; ++k)
+        s += " " + std::to_string(k + 1) + "=" + std::to_string(fKnobTotal[k]);
+    return s;
 }

@@ -120,6 +120,52 @@ void KK_SetYield(GPRuntimeEngine *vm)
     gLib->device.setPaused(GP_VM_PopBoolean(vm));
 }
 
+void KK_SetKnobCC(GPRuntimeEngine *vm)
+{
+    // knob 1..8, cc 0..127, channel 1..16
+    const int channel = std::clamp(GP_VM_PopInteger(vm), 1, 16);
+    const int cc = std::clamp(GP_VM_PopInteger(vm), 0, 127);
+    const int knob = GP_VM_PopInteger(vm);
+    if (knob < 1 || knob > 8)
+        return;
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->knobs[knob - 1].cc = cc;
+    gLib->knobs[knob - 1].channel = channel;
+}
+
+void KK_SetKnobsToMidi(GPRuntimeEngine *vm)
+{
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->knobsToMidi = GP_VM_PopBoolean(vm);
+}
+
+void KK_SetKnobSensitivity(GPRuntimeEngine *vm)
+{
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->knobDivisor = std::clamp(GP_VM_PopInteger(vm), 1, 1000);
+}
+
+void KK_SetKnobValue(GPRuntimeEngine *vm)
+{
+    const int value = std::clamp(GP_VM_PopInteger(vm), 0, 127);
+    const int knob = GP_VM_PopInteger(vm);
+    if (knob < 1 || knob > 8)
+        return;
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->knobs[knob - 1].value = value;
+    gLib->knobs[knob - 1].accum = 0;
+}
+
+void KK_SetKnobMidiDevice(GPRuntimeEngine *vm)
+{
+    const std::string name = popString(vm);
+    {
+        std::lock_guard<std::mutex> lock(gLib->knobMutex);
+        gLib->knobDeviceForced = name;
+    }
+    gLib->findKnobMidiDevice();
+}
+
 ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetKey", "note : integer, color : integer", "",
      "Allume une touche du light guide (color = index de palette MK2, 0 = eteint)", KK_SetKey},
@@ -145,6 +191,17 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
      "Force la couleur de la zone d'un bloc MIDI In (par son handle)", KK_SetZoneColor},
     {"KK_SetYield", "yield : boolean", "",
      "true = laisse le light guide a Komplete Kontrol dans ce rackspace (remis a false a chaque rackspace)", KK_SetYield},
+    {"KK_SetKnobCC", "knob : integer, cc : integer, channel : integer", "",
+     "Bouton rotatif 1..8 -> numero de CC et canal MIDI 1..16 (par defaut CC 14..21, canal 1)", KK_SetKnobCC},
+    {"KK_SetKnobsToMidi", "enabled : boolean", "",
+     "Active/desactive l'envoi des boutons rotatifs en CC MIDI (actif par defaut)", KK_SetKnobsToMidi},
+    {"KK_SetKnobSensitivity", "divisor : integer", "",
+     "Sensibilite des boutons rotatifs : unites brutes par pas de CC (4 par defaut, plus petit = plus rapide)",
+     KK_SetKnobSensitivity},
+    {"KK_SetKnobValue", "knob : integer, value : integer", "",
+     "Fixe la valeur de depart (0..127) d'un bouton rotatif, sans rien envoyer", KK_SetKnobValue},
+    {"KK_SetKnobMidiDevice", "deviceName : string", "",
+     "Entree MIDI de GP qui recoit les CC des boutons rotatifs (vide = detection automatique)", KK_SetKnobMidiDevice},
 };
 } // namespace
 
@@ -163,7 +220,7 @@ LibMain::~LibMain()
 std::string LibMain::GetProductDescription()
 {
     return "<Library>"
-           "<Product Name=\"Kontrol Lights\" Version=\"0.1.0\" BuildDate=\"" __DATE__ "\"></Product>"
+           "<Product Name=\"Kontrol Lights\" Version=\"0.3.0\" BuildDate=\"" __DATE__ "\"></Product>"
            "<Description>Controle le light guide des claviers Komplete Kontrol S-series MK2 depuis GPScript"
            "</Description>"
            "</Library>";
@@ -177,7 +234,64 @@ void LibMain::Initialization()
     registerCallback("OnRackspaceActivated");
     registerCallback("OnVariationChanged");
     registerCallback("OnSongPartChanged");
+    registerCallback("OnMidiDeviceListChanged");
+    device.setKnobHandler([this](int knob, int delta) { onKnob(knob, delta); });
     device.start();
+}
+
+void LibMain::findKnobMidiDevice()
+{
+    std::vector<std::string> names;
+    for (int i = 0; i < getMidiInDeviceCount(); ++i)
+        names.push_back(getMidiInDeviceName(i));
+    std::lock_guard<std::mutex> lock(knobMutex);
+    if (!knobDeviceForced.empty())
+    {
+        knobDevice = knobDeviceForced;
+        return;
+    }
+    // L'entree MIDI du clavier lui-meme (« Komplete Kontrol - 1 »), pas le port DAW.
+    std::string best;
+    for (const auto &n : names)
+    {
+        const std::string f = palette::fold(n);
+        if (f.find("kontrol") == std::string::npos || f.find("daw") != std::string::npos)
+            continue;
+        if (best.empty() || f.find("komplete kontrol") != std::string::npos)
+            best = n;
+    }
+    knobDevice = best;
+}
+
+void LibMain::OnMidiDeviceListChanged(std::vector<std::string> &, std::vector<std::string> &)
+{
+    findKnobMidiDevice();
+}
+
+void LibMain::onKnob(int knob, int delta)
+{
+    uint8_t msg[3];
+    std::string dev;
+    {
+        std::lock_guard<std::mutex> lock(knobMutex);
+        if (!knobsToMidi || knobDevice.empty() || knob < 0 || knob > 7)
+            return;
+        Knob &k = knobs[knob];
+        k.accum += delta;
+        const int steps = k.accum / knobDivisor;
+        if (steps == 0)
+            return;
+        k.accum -= steps * knobDivisor;
+        const int v = std::clamp(k.value + steps, 0, 127);
+        if (v == k.value)
+            return;
+        k.value = v;
+        msg[0] = static_cast<uint8_t>(0xB0 | (k.channel - 1));
+        msg[1] = static_cast<uint8_t>(k.cc);
+        msg[2] = static_cast<uint8_t>(v);
+        dev = knobDevice;
+    }
+    injectMidiMessageToMidiInputDevice(dev, msg, 3);
 }
 
 int LibMain::RequestGPScriptFunctionSignatureList(GPScript_AllowedLocations, ExternalAPI_GPScriptFunctionDefinition **list)
@@ -188,6 +302,7 @@ int LibMain::RequestGPScriptFunctionSignatureList(GPScript_AllowedLocations, Ext
 
 void LibMain::OnOpen()
 {
+    findKnobMidiDevice();
     consoleLog(device.isConnected()
                    ? "Kontrol Lights : " + device.modelName() + " connecte"
                    : std::string("Kontrol Lights : clavier MK2 non trouve. Nouvel essai toutes les 2 s ; "
@@ -464,6 +579,23 @@ void LibMain::InvokeMenu(int index)
                    (device.isConnected() ? "connecte (" + device.modelName() + ")" : "NON connecte"));
         consoleLog("Kontrol Lights : interfaces HID vues a la derniere recherche :\n" + device.probeReport());
         consoleLog("Kontrol Lights : " + device.errorReport());
+        consoleLog("Kontrol Lights : " + device.inputReport());
+        {
+            std::lock_guard<std::mutex> lock(knobMutex);
+            std::string m = "Kontrol Lights : boutons rotatifs -> ";
+            if (!knobsToMidi)
+                m += "desactives (KK_SetKnobsToMidi)";
+            else if (knobDevice.empty())
+                m += "AUCUNE entree MIDI Komplete Kontrol trouvee (KK_SetKnobMidiDevice)";
+            else
+            {
+                m += "\"" + knobDevice + "\" :";
+                for (int i = 0; i < 8; ++i)
+                    m += " " + std::to_string(i + 1) + "=CC" + std::to_string(knobs[i].cc) + "/c" +
+                         std::to_string(knobs[i].channel) + "(" + std::to_string(knobs[i].value) + ")";
+            }
+            consoleLog(m);
+        }
         consoleLog("Kontrol Lights : diagnostic du rackspace courant");
         {
             std::vector<std::string> all;

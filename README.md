@@ -199,6 +199,7 @@ Menu **Extensions > Kontrol Lights : diagnostic des blocs MIDI In**, puis ouvre 
 | « clavier MK2 non trouvé » | Clavier branché et allumé ; lis la liste des interfaces dans le diagnostic |
 | « 0 zone(s) affichee(s) » | Les blocs MIDI In ont-ils un handle ? |
 | Les lumières s'effacent dans certains rackspaces | Plugin Komplete Kontrol présent : voir la section 5 |
+| Un bouton rotatif (CC) n'est plus reçu | Voir « Boutons rotatifs » ci-dessous |
 | Les couleurs du plugin ne reviennent pas au changement de rackspace | Le bloc Kontrol Lights Map a-t-il un handle ? |
 
 ### Clavier en « mode MIDI » (touches toutes bleues) sans plugin Komplete Kontrol
@@ -211,6 +212,24 @@ services Native Instruments (Windows : `services.msc`, chercher « NI Hardware S
 « NI Host Integration Agent » et « NTK Daemon » ; noms à vérifier sur ta machine).
 Contrepartie : le plugin Komplete Kontrol ne pilote plus le clavier (boutons, écrans,
 navigation) tant que ces services sont arrêtés. Les notes MIDI fonctionnent toujours.
+
+### Boutons rotatifs (CC) qui ne répondent plus
+
+Pour piloter le light guide, l'extension passe le clavier dans le même mode que le
+logiciel Komplete Kontrol. Dans ce mode, le clavier n'envoie plus les CC MIDI de ses
+8 boutons rotatifs : il les envoie par USB. L'extension les lit et les renvoie à
+Gig Performer comme des CC MIDI venant de l'entrée « Komplete Kontrol - 1 »
+(bouton 1 = CC 14 ... bouton 8 = CC 21, canal 1, comme le modèle MIDI par défaut).
+Le MIDI Learn de Gig Performer fonctionne donc comme avant.
+
+- Autres numéros de CC : `KK_SetKnobCC(1, 74, 1)` (bouton, CC, canal).
+- Trop lent ou trop rapide : `KK_SetKnobSensitivity(2)` (plus petit = plus rapide, 4 par défaut).
+- Valeur de départ d'un bouton : `KK_SetKnobValue(1, 64)`.
+- Entrée MIDI qui reçoit les CC : détectée seule ; sinon `KK_SetKnobMidiDevice("Komplete Kontrol - 1")`.
+- Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
+
+Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
+est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.
 
 Test sans Gig Performer : installe Python, puis `pip install hidapi` et
 `python tools/test_lightguide.py`. Le script liste les interfaces USB du clavier et
@@ -236,6 +255,11 @@ Utilisables dans les scripts de rackspace, de chanson, de gig et les scriptlets.
 | `KK_RefreshZones()` | relit les blocs MIDI In et réaffiche |
 | `KK_SetZoneColor(handle, color)` | force la couleur de la zone d'un bloc MIDI In dans ce rackspace : `KK_SetZoneColor("Basse", KK_ColorByName("bleu clair"))` |
 | `KK_SetYield(bool)` | `true` : laisse le light guide au plugin Komplete Kontrol dans ce rackspace |
+| `KK_SetKnobCC(knob, cc, channel)` | bouton rotatif 1 à 8 → CC et canal (par défaut CC 14 à 21, canal 1) |
+| `KK_SetKnobSensitivity(n)` | sensibilité des boutons rotatifs (4 par défaut, plus petit = plus rapide) |
+| `KK_SetKnobValue(knob, value)` | valeur de départ 0 à 127 d'un bouton rotatif |
+| `KK_SetKnobsToMidi(bool)` | active ou désactive l'envoi des boutons rotatifs en CC (actif par défaut) |
+| `KK_SetKnobMidiDevice(name)` | entrée MIDI qui reçoit ces CC (vide = automatique) |
 | `KK_SetAutoClear(bool)` | éteint tout à chaque rackspace (quand les zones automatiques sont désactivées) |
 
 Exemple : `scripts/example_rackspace.gpscript`.
