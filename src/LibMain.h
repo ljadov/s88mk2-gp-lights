@@ -26,6 +26,7 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     // Boutons rotatifs -> CC MIDI injectes dans GP (le clavier ne les envoie plus en MIDI
     // tant que l'extension pilote le light guide).
     void onKnob(int knob, int delta);
+    void onButton(int button, bool pressed);
     void findKnobMidiDevice();
 
     // Lit les blocs MIDI In du rackspace courant et affiche leurs zones.
@@ -59,4 +60,14 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     int knobDivisor = 4;           // unites brutes par pas de CC (plus petit = plus sensible)
     std::string knobDevice;        // entree MIDI de GP ou injecter les CC
     std::string knobDeviceForced;  // choisie par KK_SetKnobMidiDevice
+
+    // Les 8 boutons au-dessus des ecrans -> CC (127 appuye, 0 relache ; ou bascule)
+    struct Button
+    {
+        int cc;
+        int channel = 1;
+        bool toggle = false;
+        bool state = false;
+    };
+    std::array<Button, 8> buttons{{{22}, {23}, {24}, {25}, {26}, {27}, {28}, {29}}};
 };

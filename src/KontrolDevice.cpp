@@ -210,6 +210,8 @@ bool KontrolDevice::tryOpen()
             fModel = c.model->name;
             fDirty = true; // renvoyer l'etat courant apres (re)connexion
             fKnobRawValid = false; // nouvelle reference pour les boutons rotatifs
+            fButtonsValid = false;
+            fLightsDirty = fLightsUsed;
         }
         fConnected = true;
         ok = true;
@@ -304,6 +306,7 @@ void KontrolDevice::run()
             fDirty = true;
             continue;
         }
+        writeButtonLights(true); // voyants des boutons du haut, reaffirmes avec le light guide
         waitAndRead(kFrameInterval, false); // limite le debit USB, en lisant les boutons
     }
 }
@@ -436,7 +439,7 @@ void KontrolDevice::waitAndRead(std::chrono::milliseconds maxWait, bool stopWhen
         if (stopWhenDirty)
         {
             std::lock_guard<std::mutex> lock(fMutex);
-            if (fDirty && !fPaused)
+            if ((fDirty || fLightsDirty) && !fPaused)
                 return;
         }
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
@@ -462,6 +465,12 @@ std::string hexBytes(const unsigned char *b, int n)
 
 // Plus petit ecart entre deux lectures d'un compteur de bouton rotatif, quel que soit
 // son format : 16 bits, 0..999 qui reboucle, ou 8 bits seuls.
+// Octet 1 du rapport 0x01 : bit -> bouton du haut (d'apres Encdr : bouton 1 = 0x10 ... 4 = 0x80, 5 = 0x01 ... 8 = 0x08)
+constexpr int kTopButtonOfBit[8] = {4, 5, 6, 7, 0, 1, 2, 3};
+// Rapport 0x80 (voyants des boutons) : position des 8 boutons du haut
+constexpr int kTopLedOffset = 3;
+constexpr int kLedReportSize = 80;
+
 int knobDelta(int oldV, int newV)
 {
     const int d16 = static_cast<int16_t>(static_cast<uint16_t>(newV - oldV));
@@ -492,8 +501,10 @@ void KontrolDevice::readInput(int timeoutMs)
     }
 
     std::array<int, 8> deltas{};
+    std::array<int, 8> pressedTop{}; // 0 = rien, 1 = appuye, 2 = relache
     bool any = false;
     KnobHandler handler;
+    ButtonHandler bhandler;
     {
         std::lock_guard<std::mutex> lock(fMutex);
         ++fInputCount;
@@ -503,6 +514,23 @@ void KontrolDevice::readInput(int timeoutMs)
         fLastInputHex[knobs ? 0 : 1] = hexBytes(buf, std::min(n, 64));
         if (!knobs)
             return;
+        // Octets 1..9 : boutons (un bit chacun). Les 8 boutons du haut sont dans l'octet 1.
+        for (int b = 1; b <= 9; ++b)
+        {
+            const uint8_t changed = fButtonsValid ? static_cast<uint8_t>(buf[b] ^ fButtonsPrev[b]) : 0;
+            for (int bit = 0; bit < 8; ++bit)
+                if (changed & (1 << bit))
+                {
+                    const bool down = (buf[b] >> bit) & 1;
+                    char tmp[64];
+                    snprintf(tmp, sizeof(tmp), "octet %d masque 0x%02X %s", b, 1 << bit, down ? "appuye" : "relache");
+                    fLastButton = tmp;
+                    if (b == 1)
+                        pressedTop[kTopButtonOfBit[bit]] = down ? 1 : 2;
+                }
+            fButtonsPrev[b] = buf[b];
+        }
+        fButtonsValid = true;
         for (int k = 0; k < 8; ++k)
         {
             const int v = buf[10 + 2 * k] | (buf[11 + 2 * k] << 8);
@@ -515,10 +543,16 @@ void KontrolDevice::readInput(int timeoutMs)
             fKnobRaw[k] = v;
         }
         fKnobRawValid = true;
-        if (!any || fPaused)
+        const bool anyButton = std::any_of(pressedTop.begin(), pressedTop.end(), [](int v) { return v != 0; });
+        if ((!any && !anyButton) || fPaused)
             return;
         handler = fKnobHandler;
+        bhandler = fButtonHandler;
     }
+    if (bhandler)
+        for (int k = 0; k < 8; ++k)
+            if (pressedTop[k] != 0)
+                bhandler(k, pressedTop[k] == 1);
     if (handler)
         for (int k = 0; k < 8; ++k)
             if (deltas[k] != 0)
@@ -532,8 +566,44 @@ std::string KontrolDevice::inputReport() const
     s += "  dernier rapport des boutons rotatifs (0x01) : " +
          (fLastInputHex[0].empty() ? std::string("aucun") : fLastInputHex[0]) + "\n";
     s += "  dernier autre rapport : " + (fLastInputHex[1].empty() ? std::string("aucun") : fLastInputHex[1]) + "\n";
+    s += "  dernier bouton : " + fLastButton + "\n";
     s += "  cumul brut par bouton rotatif :";
     for (int k = 0; k < 8; ++k)
         s += " " + std::to_string(k + 1) + "=" + std::to_string(fKnobTotal[k]);
     return s;
+}
+
+void KontrolDevice::setButtonHandler(ButtonHandler h)
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    fButtonHandler = std::move(h);
+}
+
+void KontrolDevice::setButtonLight(int button, bool on)
+{
+    if (button < 0 || button > 7)
+        return;
+    std::lock_guard<std::mutex> lock(fMutex);
+    fLightsUsed = true;
+    if (fButtonLights[button] != on)
+    {
+        fButtonLights[button] = on;
+        fLightsDirty = true;
+    }
+}
+
+void KontrolDevice::writeButtonLights(bool force)
+{
+    std::vector<unsigned char> frame;
+    {
+        std::lock_guard<std::mutex> lock(fMutex);
+        if (!fDev || fPaused || !fLightsUsed || !(fLightsDirty || force))
+            return;
+        frame.assign(kLedReportSize, 0);
+        frame[0] = 0x80;
+        for (int k = 0; k < 8; ++k)
+            frame[1 + kTopLedOffset + k] = fButtonLights[k] ? 0xFF : 0x00;
+        fLightsDirty = false;
+    }
+    hid_write(fDev, frame.data(), frame.size());
 }

@@ -166,6 +166,41 @@ void KK_SetKnobMidiDevice(GPRuntimeEngine *vm)
     gLib->findKnobMidiDevice();
 }
 
+void KK_SetButtonCC(GPRuntimeEngine *vm)
+{
+    const int channel = std::clamp(GP_VM_PopInteger(vm), 1, 16);
+    const int cc = std::clamp(GP_VM_PopInteger(vm), 0, 127);
+    const int b = GP_VM_PopInteger(vm);
+    if (b < 1 || b > 8)
+        return;
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->buttons[b - 1].cc = cc;
+    gLib->buttons[b - 1].channel = channel;
+}
+
+void KK_SetButtonToggle(GPRuntimeEngine *vm)
+{
+    const bool toggle = GP_VM_PopBoolean(vm);
+    const int b = GP_VM_PopInteger(vm);
+    if (b < 1 || b > 8)
+        return;
+    std::lock_guard<std::mutex> lock(gLib->knobMutex);
+    gLib->buttons[b - 1].toggle = toggle;
+}
+
+void KK_SetButtonLight(GPRuntimeEngine *vm)
+{
+    const bool on = GP_VM_PopBoolean(vm);
+    const int b = GP_VM_PopInteger(vm);
+    if (b < 1 || b > 8)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(gLib->knobMutex);
+        gLib->buttons[b - 1].state = on;
+    }
+    gLib->device.setButtonLight(b - 1, on);
+}
+
 ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetKey", "note : integer, color : integer", "",
      "Allume une touche du light guide (color = index de palette MK2, 0 = eteint)", KK_SetKey},
@@ -191,6 +226,12 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
      "Force la couleur de la zone d'un bloc MIDI In (par son handle)", KK_SetZoneColor},
     {"KK_SetYield", "yield : boolean", "",
      "true = laisse le light guide a Komplete Kontrol dans ce rackspace (remis a false a chaque rackspace)", KK_SetYield},
+    {"KK_SetButtonCC", "button : integer, cc : integer, channel : integer", "",
+     "Bouton du haut 1..8 -> numero de CC et canal (par defaut CC 22..29, canal 1)", KK_SetButtonCC},
+    {"KK_SetButtonToggle", "button : integer, toggle : boolean", "",
+     "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 appuye, 0 relache", KK_SetButtonToggle},
+    {"KK_SetButtonLight", "button : integer, on : boolean", "",
+     "Allume ou eteint le voyant d'un bouton du haut (et fixe son etat en mode bascule)", KK_SetButtonLight},
     {"KK_SetKnobCC", "knob : integer, cc : integer, channel : integer", "",
      "Bouton rotatif 1..8 -> numero de CC et canal MIDI 1..16 (par defaut CC 14..21, canal 1)", KK_SetKnobCC},
     {"KK_SetKnobsToMidi", "enabled : boolean", "",
@@ -236,6 +277,7 @@ void LibMain::Initialization()
     registerCallback("OnSongPartChanged");
     registerCallback("OnMidiDeviceListChanged");
     device.setKnobHandler([this](int knob, int delta) { onKnob(knob, delta); });
+    device.setButtonHandler([this](int button, bool pressed) { onButton(button, pressed); });
     device.start();
 }
 
@@ -276,6 +318,39 @@ void LibMain::findKnobMidiDevice()
 void LibMain::OnMidiDeviceListChanged(std::vector<std::string> &, std::vector<std::string> &)
 {
     findKnobMidiDevice();
+}
+
+void LibMain::onButton(int button, bool pressed)
+{
+    uint8_t msg[3];
+    std::string dev;
+    bool light;
+    {
+        std::lock_guard<std::mutex> lock(knobMutex);
+        if (!knobsToMidi || knobDevice.empty() || button < 0 || button > 7)
+            return;
+        Button &b = buttons[button];
+        int value;
+        if (b.toggle)
+        {
+            if (!pressed)
+                return;
+            b.state = !b.state;
+            value = b.state ? 127 : 0;
+            light = b.state;
+        }
+        else
+        {
+            value = pressed ? 127 : 0;
+            light = pressed;
+        }
+        msg[0] = static_cast<uint8_t>(0xB0 | (b.channel - 1));
+        msg[1] = static_cast<uint8_t>(b.cc);
+        msg[2] = static_cast<uint8_t>(value);
+        dev = knobDevice;
+    }
+    device.setButtonLight(button, light);
+    injectMidiMessageToMidiInputDevice(dev, msg, 3);
 }
 
 void LibMain::onKnob(int knob, int delta)
@@ -604,6 +679,10 @@ void LibMain::InvokeMenu(int index)
                     m += " " + std::to_string(i + 1) + "=CC" + std::to_string(knobs[i].cc) + "/c" +
                          std::to_string(knobs[i].channel) + "(" + std::to_string(knobs[i].value) + ")";
             }
+            m += "\nKontrol Lights : boutons du haut :";
+            for (int i = 0; i < 8; ++i)
+                m += " " + std::to_string(i + 1) + "=CC" + std::to_string(buttons[i].cc) + "/c" +
+                     std::to_string(buttons[i].channel) + (buttons[i].toggle ? "(bascule)" : "");
             consoleLog(m);
         }
         {

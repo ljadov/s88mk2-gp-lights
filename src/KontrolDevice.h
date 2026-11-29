@@ -57,6 +57,11 @@ class KontrolDevice
     // Appele depuis le thread du peripherique, jamais pendant une pause (KK garde le clavier).
     using KnobHandler = std::function<void(int knob, int delta)>;
     void setKnobHandler(KnobHandler h);
+    // Les 8 boutons au-dessus des ecrans : (bouton 0..7, appuye). Meme thread, meme regle de pause.
+    using ButtonHandler = std::function<void(int button, bool pressed)>;
+    void setButtonHandler(ButtonHandler h);
+    // Voyant d'un des 8 boutons du haut (0..7). Rien n'est envoye tant qu'aucun voyant n'a ete regle.
+    void setButtonLight(int button, bool on);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
     int keyCount() const { return fKeyCount.load(); }
@@ -67,6 +72,7 @@ class KontrolDevice
     void closeDevice();
     void readInput(int timeoutMs); // lit un rapport HID entrant, s'il y en a un
     void waitAndRead(std::chrono::milliseconds maxWait, bool stopWhenDirty);
+    void writeButtonLights(bool force);
 
     hid_device_ *fDev = nullptr;
     std::array<uint8_t, kMaxKeys> fKeys{};
@@ -94,6 +100,13 @@ class KontrolDevice
     std::string fProbeReport = "(pas encore de recherche)";
     std::thread fThread;
     KnobHandler fKnobHandler;
+    ButtonHandler fButtonHandler;
+    uint8_t fButtonsPrev[10]{};
+    bool fButtonsValid = false;
+    std::string fLastButton = "aucun";
+    std::array<bool, 8> fButtonLights{};
+    bool fLightsUsed = false;
+    bool fLightsDirty = false;
     std::array<int, 8> fKnobRaw{};
     bool fKnobRawValid = false;
     std::array<long, 8> fKnobTotal{};
