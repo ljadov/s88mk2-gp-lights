@@ -229,7 +229,7 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetButtonCC", "button : integer, cc : integer, channel : integer", "",
      "Bouton du haut 1..8 -> numero de CC et canal (par defaut CC 112..119, canal 1)", KK_SetButtonCC},
     {"KK_SetButtonToggle", "button : integer, toggle : boolean", "",
-     "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 appuye, 0 relache", KK_SetButtonToggle},
+     "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 a chaque appui, rien au relachement", KK_SetButtonToggle},
     {"KK_SetButtonLight", "button : integer, on : boolean", "",
      "Allume ou eteint le voyant d'un bouton du haut (et fixe son etat en mode bascule)", KK_SetButtonLight},
     {"KK_SetKnobCC", "knob : integer, cc : integer, channel : integer", "",
@@ -325,6 +325,7 @@ void LibMain::onButton(int button, bool pressed)
     uint8_t msg[3];
     std::string dev;
     bool light;
+    bool send = true;
     {
         std::lock_guard<std::mutex> lock(knobMutex);
         if (!knobsToMidi || knobDevice.empty() || button < 0 || button > 7)
@@ -341,7 +342,13 @@ void LibMain::onButton(int button, bool pressed)
         }
         else
         {
-            value = pressed ? 127 : 0;
+            // Une seule valeur par appui, rien au relachement (le voyant s'eteint seulement).
+            if (!pressed)
+            {
+                send = false;
+                light = false;
+            }
+            value = 127;
             light = pressed;
         }
         msg[0] = static_cast<uint8_t>(0xB0 | (b.channel - 1));
@@ -350,7 +357,8 @@ void LibMain::onButton(int button, bool pressed)
         dev = knobDevice;
     }
     device.setButtonLight(button, light);
-    injectMidiMessageToMidiInputDevice(dev, msg, 3);
+    if (send)
+        injectMidiMessageToMidiInputDevice(dev, msg, 3);
 }
 
 void LibMain::onKnob(int knob, int delta)

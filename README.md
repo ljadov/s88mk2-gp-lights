@@ -229,7 +229,7 @@ Le MIDI Learn de Gig Performer fonctionne donc comme avant.
 - Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
 
 Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
-bouton 8 = CC 119, canal 1, valeur 127 à l'appui et 0 au relâchement. Leur voyant
+bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leur voyant
 s'allume pendant l'appui.
 
 - Autres numéros : `KK_SetButtonCC(1, 80, 1)` (bouton, CC, canal).
