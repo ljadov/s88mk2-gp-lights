@@ -69,6 +69,20 @@ inline std::string nameFr(int idx)
     return s;
 }
 
+// English name of an index: "blue light", "red" (default shade), "off"
+inline std::string nameEn(int idx)
+{
+    if (idx < 4)
+        return idx == 0 ? "off" : "transparent";
+    const int hue = idx / 4, shade = idx % 4;
+    if (hue < 1 || hue > kHueCount)
+        return "?";
+    std::string s = kHues[hue - 1].en;
+    if (shade != kDefaultShade)
+        s += std::string(" ") + kShadeEn[shade];
+    return s;
+}
+
 // Comme nameFr, avec les accents (UTF-8), pour l'affichage dans le plugin
 inline std::string labelFr(int idx)
 {

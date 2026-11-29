@@ -1,5 +1,7 @@
 #include "KontrolDevice.h"
 #include "LiveMap.h"
+#include "Lang.h"
+using lang::tr;
 
 #ifdef _WIN32
 #include <windows.h>
@@ -130,7 +132,7 @@ std::string narrow(const wchar_t *w)
 {
     std::string out;
     if (!w)
-        return "(aucun message)";
+        return tr("(aucun message)", "(no message)");
     for (; *w; ++w)
         out += (*w < 128) ? static_cast<char>(*w) : '?';
     return out;
@@ -171,7 +173,7 @@ bool KontrolDevice::tryOpen()
                            narrow(d->product_string) + ")";
         if (!model)
         {
-            report += "  ignore : " + desc + "\n";
+            report += tr("  ignore : ", "  ignored: ") + desc + "\n";
             continue;
         }
         cands.push_back({d->path, model, desc, d->usage_page >= 0xFF00});
@@ -179,7 +181,7 @@ bool KontrolDevice::tryOpen()
     hid_free_enumeration(list);
 
     if (cands.empty() && report.empty())
-        report = "  aucun peripherique HID Native Instruments (VID 17CC) vu par Windows\n";
+        report = tr("  aucun peripherique HID Native Instruments (VID 17CC) vu par Windows\n", "  no Native Instruments HID device (VID 17CC) seen by Windows\n");
 
     std::stable_sort(cands.begin(), cands.end(), [](const Candidate &a, const Candidate &b) {
         return a.vendorPage && !b.vendorPage;
@@ -191,13 +193,13 @@ bool KontrolDevice::tryOpen()
         hid_device *dev = hid_open_path(c.path.c_str());
         if (!dev)
         {
-            report += "  echec ouverture : " + c.desc + " : " + narrow(hid_error(nullptr)) + "\n";
+            report += tr("  echec ouverture : ", "  open failed: ") + c.desc + " : " + narrow(hid_error(nullptr)) + "\n";
             continue;
         }
         const unsigned char init[] = {0xA0, 0x00, 0x00};
         if (hid_write(dev, init, sizeof(init)) < 0)
         {
-            report += "  echec ecriture : " + c.desc + " : " + narrow(hid_error(dev)) + "\n";
+            report += tr("  echec ecriture : ", "  write failed: ") + c.desc + " : " + narrow(hid_error(dev)) + "\n";
             hid_close(dev);
             continue;
         }
@@ -326,8 +328,8 @@ std::string KontrolDevice::errorReport() const
 {
     std::lock_guard<std::mutex> lock(fMutex);
     if (fWriteErrors == 0)
-        return "aucune erreur d'ecriture";
-    return std::to_string(fWriteErrors) + " erreur(s) d'ecriture, derniere : " + fLastError;
+        return tr("aucune erreur d'ecriture", "no write errors");
+    return std::to_string(fWriteErrors) + tr(" erreur(s) d'ecriture, derniere : ", " write error(s), last: ") + fLastError;
 }
 
 void KontrolDevice::setOverlay(const std::array<uint8_t, 128> &colors, bool replace, bool active)
@@ -532,7 +534,8 @@ void KontrolDevice::readInput(int timeoutMs)
                 {
                     const bool down = (buf[b] >> bit) & 1;
                     char tmp[64];
-                    snprintf(tmp, sizeof(tmp), "octet %d masque 0x%02X %s", b, 1 << bit, down ? "appuye" : "relache");
+                    snprintf(tmp, sizeof(tmp), tr("octet %d masque 0x%02X %s", "byte %d mask 0x%02X %s"), b, 1 << bit,
+                             down ? tr("appuye", "pressed") : tr("relache", "released"));
                     fLastButton = tmp;
                     if (b == 1)
                         pressedTop[kTopButtonOfBit[bit]] = down ? 1 : 2;
@@ -571,12 +574,13 @@ void KontrolDevice::readInput(int timeoutMs)
 std::string KontrolDevice::inputReport() const
 {
     std::lock_guard<std::mutex> lock(fMutex);
-    std::string s = std::to_string(fInputCount) + " rapport(s) HID recu(s) du clavier\n";
-    s += "  dernier rapport des boutons rotatifs (0x01) : " +
-         (fLastInputHex[0].empty() ? std::string("aucun") : fLastInputHex[0]) + "\n";
-    s += "  dernier autre rapport : " + (fLastInputHex[1].empty() ? std::string("aucun") : fLastInputHex[1]) + "\n";
-    s += "  dernier bouton : " + fLastButton + "\n";
-    s += "  cumul brut par bouton rotatif :";
+    const std::string none = tr("aucun", "none");
+    std::string s = std::to_string(fInputCount) + tr(" rapport(s) HID recu(s) du clavier\n", " HID report(s) received from the keyboard\n");
+    s += tr("  dernier rapport des boutons rotatifs (0x01) : ", "  last knob report (0x01): ") +
+         (fLastInputHex[0].empty() ? none : fLastInputHex[0]) + "\n";
+    s += tr("  dernier autre rapport : ", "  last other report: ") + (fLastInputHex[1].empty() ? none : fLastInputHex[1]) + "\n";
+    s += tr("  dernier bouton : ", "  last button: ") + (fLastButton == "aucun" ? none : fLastButton) + "\n";
+    s += tr("  cumul brut par bouton rotatif :", "  raw total per knob:");
     for (int k = 0; k < 8; ++k)
         s += " " + std::to_string(k + 1) + "=" + std::to_string(fKnobTotal[k]);
     return s;
@@ -631,7 +635,7 @@ void KontrolDevice::writeButtonLights(bool force)
     if (hid_write(fDev, frame.data(), frame.size()) < 0)
     {
         std::lock_guard<std::mutex> lock(fMutex);
-        fLastLedFrame += " (ECHEC d'ecriture : " + narrow(hid_error(fDev)) + ")";
+        fLastLedFrame += tr(" (ECHEC d'ecriture : ", " (WRITE FAILED: ") + narrow(hid_error(fDev)) + ")";
     }
 }
 
@@ -676,20 +680,20 @@ void KontrolDevice::setButtonOverrides(const std::array<uint8_t, 8> &colors)
 std::string KontrolDevice::buttonLightsReport() const
 {
     std::lock_guard<std::mutex> lock(fMutex);
-    std::string s = "voyants des boutons du haut : carte =";
+    std::string s = tr("voyants des boutons du haut : carte =", "top button lights: map =");
     for (int k = 0; k < 8; ++k)
         s += " " + std::to_string(fButtonOverride[k]);
-    s += " ; repos =";
+    s += tr(" ; repos =", "; idle =");
     for (int k = 0; k < 8; ++k)
         s += " " + std::to_string(fIdleColor[k]);
-    s += "\n  dernier envoi : " + fLastLedFrame;
-    s += "\n  canal direct du plugin : " + std::string(fLiveView ? "ouvert" : "NON ouvert") + ", " +
-         std::to_string(fLiveUpdates) + " mise(s) a jour recue(s)";
+    s += tr("\n  dernier envoi : ", "\n  last sent: ") + (fLastLedFrame == "aucun" ? std::string(tr("aucun", "none")) : fLastLedFrame);
+    s += tr("\n  canal direct du plugin : ", "\n  plugin live channel: ") + std::string(fLiveView ? tr("ouvert", "open") : tr("NON ouvert", "NOT open")) + ", " +
+         std::to_string(fLiveUpdates) + tr(" mise(s) a jour recue(s)", " update(s) received");
 #ifdef _WIN32
     if (fLiveView)
     {
         const auto *b = static_cast<const livemap::Block *>(fLiveView);
-        s += ", boutons publies par le plugin =";
+        s += tr(", boutons publies par le plugin =", ", buttons published by the plugin =");
         for (int k = 0; k < 8; ++k)
             s += " " + std::to_string(b->buttons[k]);
     }

@@ -104,7 +104,7 @@ class KontrolDevice
     std::chrono::steady_clock::time_point fLastInit{};
     int fWriteErrors = 0;
     std::string fLastError;
-    std::string fProbeReport = "(pas encore de recherche)";
+    std::string fProbeReport = "(...)";
     std::thread fThread;
     KnobHandler fKnobHandler;
     ButtonHandler fButtonHandler;

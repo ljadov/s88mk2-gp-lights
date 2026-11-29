@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "Palette.h"
+#include "Lang.h"
 
 #if JUCE_WINDOWS
 #include <windows.h>
@@ -38,6 +39,16 @@ juce::String u8(const char *s)
     return juce::String::fromUTF8(s);
 }
 
+juce::String T(const char *fr, const char *en)
+{
+    return juce::String::fromUTF8(lang::tr(fr, en));
+}
+
+juce::String colorLabel(int idx) // nom de couleur dans la langue de Windows
+{
+    return juce::String::fromUTF8((lang::french() ? palette::labelFr(idx) : palette::nameEn(idx)).c_str());
+}
+
 juce::String noteName(int n)
 {
     return juce::MidiMessage::getMidiNoteName(n, true, true, 3); // convention GP : C3 = 60
@@ -55,32 +66,32 @@ juce::Colour MapEditor::displayColour(int idx)
 
 MapEditor::MapEditor(MapProcessor &p) : AudioProcessorEditor(p), proc(p)
 {
-    replaceToggle.setButtonText(u8("Remplacer les zones MIDI In"));
+    replaceToggle.setButtonText(T("Remplacer les zones MIDI In", "Replace MIDI In zones"));
     replaceToggle.setToggleState(proc.getReplace(), juce::dontSendNotification);
     replaceToggle.onClick = [this] {
         proc.setReplace(replaceToggle.getToggleState());
         proc.publishLive();
     };
-    yieldToggle.setButtonText(u8("Laisser les lumières à Komplete Kontrol"));
-    yieldToggle.setTooltip(u8("Dans ce rackspace, l'extension ne touche plus au light guide"));
+    yieldToggle.setButtonText(T("Laisser les lumières à Komplete Kontrol", "Leave the lights to Komplete Kontrol"));
+    yieldToggle.setTooltip(T("Dans ce rackspace, l'extension ne touche plus au light guide", "In this rackspace, the extension leaves the light guide alone"));
     yieldToggle.setToggleState(proc.getYield(), juce::dontSendNotification);
     yieldToggle.onClick = [this] {
         proc.setYield(yieldToggle.getToggleState());
         proc.publishLive();
     };
-    transparentButton.setButtonText("Transparent");
-    transparentButton.setTooltip(u8("La zone du bloc MIDI In reste visible sur ces touches"));
+    transparentButton.setButtonText(T("Transparent", "Transparent"));
+    transparentButton.setTooltip(T("La zone du bloc MIDI In reste visible sur ces touches", "The MIDI In block zone stays visible on these keys"));
     transparentButton.onClick = [this] { applyColor(livemap::kTransparent); };
-    offButton.setButtonText(u8("Éteint"));
+    offButton.setButtonText(T("Éteint", "Off"));
     offButton.onClick = [this] { applyColor(livemap::kForcedOff); };
-    clearButton.setButtonText(u8("Tout effacer"));
+    clearButton.setButtonText(T("Tout effacer", "Clear all"));
     clearButton.onClick = [this] {
         for (int n = 0; n < 128; ++n)
             if (proc.getNoteColor(n) != 0)
                 proc.setNoteColor(n, 0);
         proc.publishLive();
     };
-    allButton.setButtonText(u8("Tout sélectionner"));
+    allButton.setButtonText(T("Tout sélectionner", "Select all"));
     allButton.onClick = [this] { selectRange(MapProcessor::kFirstKey, MapProcessor::kLastKey); repaint(); };
     for (auto *c : std::initializer_list<juce::Component *>{&replaceToggle, &yieldToggle, &transparentButton, &offButton, &clearButton, &allButton})
         addAndMakeVisible(c);
@@ -263,19 +274,19 @@ void MapEditor::mouseMove(const juce::MouseEvent &e)
 {
     juce::String t;
     if (const int sw = swatchAt(e.position); sw >= 0)
-        t = u8("Couleur : ") + juce::String::fromUTF8(palette::labelFr(sw).c_str()) + u8("  (n° ") + juce::String(sw) + ")";
+        t = T("Couleur : ", "Color: ") + colorLabel(sw) + T("  (n° ", "  (no. ") + juce::String(sw) + ")";
     else if (const int b = padAt(e.position); b >= 0)
     {
         const int c = proc.getButtonColor(b);
-        t = u8("Bouton ") + juce::String(b + 1) + u8(" au repos : ") +
-            (c == 0 ? u8("réglage du menu de l'extension") + (buttonDefaults[b] >= 4 ? u8(" (") + juce::String::fromUTF8(palette::labelFr(buttonDefaults[b]).c_str()) + ")" : juce::String()) : c == 1 ? u8("éteint") : juce::String::fromUTF8(palette::labelFr(c).c_str()));
+        t = T("Bouton ", "Button ") + juce::String(b + 1) + T(" au repos : ", " idle: ") +
+            (c == 0 ? T("réglage du menu de l'extension", "extension menu setting") + (buttonDefaults[b] >= 4 ? " (" + colorLabel(buttonDefaults[b]) + ")" : juce::String()) : c == 1 ? T("éteint", "off") : colorLabel(c));
     }
     else if (const int n = noteAt(e.position); n >= 0)
     {
         const int c = proc.getNoteColor(n);
-        t = noteName(n) + " : " + (c == 0 ? juce::String("transparent") : c == 1 ? u8("éteint") : juce::String::fromUTF8(palette::labelFr(c).c_str()));
+        t = noteName(n) + " : " + (c == 0 ? juce::String("transparent") : c == 1 ? T("éteint", "off") : colorLabel(c));
         if (c == 0 && !proc.getReplace() && zones[n] >= 4)
-            t += u8(" (zone MIDI In : ") + juce::String::fromUTF8(palette::labelFr(zones[n]).c_str()) + ")";
+            t += T(" (zone MIDI In : ", " (MIDI In zone: ") + colorLabel(zones[n]) + ")";
     }
     if (t != hoverText)
     {
@@ -293,15 +304,15 @@ void MapEditor::mouseExit(const juce::MouseEvent &)
 juce::String MapEditor::selectionText() const
 {
     if (!padSelection.empty())
-        return u8("Boutons du haut sélectionnés : ") + juce::String(static_cast<int>(padSelection.size())) +
-               u8(" (Transparent = réglage du menu)");
+        return T("Boutons du haut sélectionnés : ", "Top buttons selected: ") + juce::String(static_cast<int>(padSelection.size())) +
+               T(" (Transparent = réglage du menu)", " (Transparent = menu setting)");
     if (selection.empty())
-        return u8("Cliquez une touche, glissez ou Maj+clic pour une plage, Ctrl+clic pour ajouter des notes.");
+        return T("Cliquez une touche, glissez ou Maj+clic pour une plage, Ctrl+clic pour ajouter des notes.", "Click a key, drag or Shift+click for a range, Ctrl+click to add notes.");
     if (selection.size() == 1)
-        return u8("Sélection : ") + noteName(*selection.begin());
+        return T("Sélection : ", "Selection: ") + noteName(*selection.begin());
     const bool contiguous = (*selection.rbegin() - *selection.begin() + 1) == static_cast<int>(selection.size());
-    return u8("Sélection : ") + (contiguous ? noteName(*selection.begin()) + u8(" à ") + noteName(*selection.rbegin())
-                                            : juce::String("plusieurs notes")) +
+    return T("Sélection : ", "Selection: ") + (contiguous ? noteName(*selection.begin()) + T(" à ", " to ") + noteName(*selection.rbegin())
+                                            : T("plusieurs notes", "several notes")) +
            " (" + juce::String(static_cast<int>(selection.size())) + " notes)";
 }
 
@@ -314,8 +325,8 @@ void MapEditor::paint(juce::Graphics &g)
     g.setFont(13.0f);
     g.setColour(kQuiet);
     g.drawText(selectionText(), 16, 36, kW - 360, 20, juce::Justification::left);
-    g.drawText(zonesKnown ? u8("Hachuré = zone d'un bloc MIDI In (vue par l'extension)")
-                          : u8("Zones MIDI In : extension non détectée"),
+    g.drawText(zonesKnown ? T("Hachuré = zone d'un bloc MIDI In (vue par l'extension)", "Hatched = MIDI In block zone (seen by the extension)")
+                          : T("Zones MIDI In : extension non détectée", "MIDI In zones: extension not detected"),
                kW - 356, 36, 340, 20, juce::Justification::right);
 
     auto drawKey = [&](int n) {
@@ -358,7 +369,7 @@ void MapEditor::paint(juce::Graphics &g)
     // Boutons du haut : couleur au repos
     g.setColour(kQuiet);
     g.setFont(13.0f);
-    g.drawFittedText(u8("Boutons du haut\n(au repos) :"), (int)kKbX, (int)kPadY - 4, 190, (int)kPadH + 8,
+    g.drawFittedText(T("Boutons du haut\n(au repos) :", "Top buttons\n(idle):"), (int)kKbX, (int)kPadY - 4, 190, (int)kPadH + 8,
                      juce::Justification::centredLeft, 2, 1.0f);
     for (int b = 0; b < 8; ++b)
     {
@@ -394,7 +405,7 @@ void MapEditor::paint(juce::Graphics &g)
 
     g.setColour(kQuiet);
     g.setFont(13.0f);
-    g.drawText(u8("Couleur à appliquer (lignes : clair, vif, moyen, sombre) :"), 16, 236 + kDY, 380, 20,
+    g.drawText(T("Couleur à appliquer (lignes : clair, vif, moyen, sombre) :", "Color to apply (rows: light, bright, medium, dark):"), 16, 236 + kDY, 380, 20,
                juce::Justification::left);
     g.setColour(kText);
     g.drawText(hoverText, 400, 236 + kDY, kW - 416, 20, juce::Justification::left);

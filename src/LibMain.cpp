@@ -1,15 +1,23 @@
 #include "LibMain.h"
 #include "Palette.h"
 #include "LiveMap.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstring>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 
 using namespace gigperformer::sdk;
+using lang::tr;
+
+static std::string colorName(int idx)
+{
+    return lang::french() ? palette::nameFr(idx) : palette::nameEn(idx);
+}
 
 namespace
 {
@@ -262,6 +270,35 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetKnobMidiDevice", "deviceName : string", "",
      "Entree MIDI de GP qui recoit les CC des boutons rotatifs (vide = detection automatique)", KK_SetKnobMidiDevice},
 };
+
+struct DescEn
+{
+    const char *name, *text;
+};
+const DescEn kDescEn[] = {
+    {"KK_SetKey", "Lights one key of the light guide (color = MK2 palette index, 0 = off)"},
+    {"KK_SetRange", "Lights a range of keys (inclusive)"},
+    {"KK_Clear", "Turns the whole light guide off"},
+    {"KK_Color", "Builds a palette index: hue 1..16 (17 = white), shade 0..3"},
+    {"KK_ColorByName", "Color by name: \"blue\", \"blue light\", \"red dark\", \"bleu clair\"... (see the chart in the README)"},
+    {"KK_SetKeyByName", "Lights one key with a named color"},
+    {"KK_SetRangeByName", "Lights a range with a named color"},
+    {"KK_IsConnected", "True when the keyboard is detected"},
+    {"KK_SetAutoClear", "Turns the light guide off at every rackspace change"},
+    {"KK_SetAutoZones", "Turns automatic display of MIDI In block zones on/off (on by default)"},
+    {"KK_RefreshZones", "Re-reads the MIDI In blocks and redraws the zones"},
+    {"KK_SetZoneColor", "Forces the zone color of a MIDI In block (by its handle)"},
+    {"KK_SetYield", "true = leave the light guide to Komplete Kontrol in this rackspace (reset at every rackspace)"},
+    {"KK_SetButtonCC", "Top button 1..8 -> CC number and channel (default CC 112..119, channel 1)"},
+    {"KK_SetButtonToggle", "true = each press toggles between 127 and 0 (light on at 127); false = 127 on each press, nothing on release"},
+    {"KK_SetButtonLight", "Turns a top button light on or off (and sets its state in toggle mode)"},
+    {"KK_SetButtonColor", "Idle and pressed colors of a top button 1..8 (0 = all): KK_SetButtonColor(1, KK_ColorByName(\"blue dark\"), KK_ColorByName(\"blue light\"))"},
+    {"KK_SetKnobCC", "Knob 1..8 -> CC number and MIDI channel 1..16 (default CC 14..21, channel 1)"},
+    {"KK_SetKnobsToMidi", "Turns sending the knobs as MIDI CC on/off (on by default)"},
+    {"KK_SetKnobSensitivity", "Knob sensitivity: raw units per CC step (4 by default, smaller = faster)"},
+    {"KK_SetKnobValue", "Sets the starting value (0..127) of a knob without sending anything"},
+    {"KK_SetKnobMidiDevice", "GP MIDI input that receives the knob CCs (empty = automatic)"},
+};
 } // namespace
 
 GigPerformerAPI *gigperformer::sdk::CreateGPExtension(LibraryHandle handle)
@@ -280,7 +317,7 @@ std::string LibMain::GetProductDescription()
 {
     return "<Library>"
            "<Product Name=\"Kontrol Lights\" Version=\"0.3.0\" BuildDate=\"" __DATE__ "\"></Product>"
-           "<Description>Controle le light guide des claviers Komplete Kontrol S-series MK2 depuis GPScript"
+           "<Description>Controls the light guide, knobs and buttons of Komplete Kontrol S-series MK2 keyboards"
            "</Description>"
            "</Library>";
 }
@@ -408,6 +445,11 @@ void LibMain::onKnob(int knob, int delta)
 
 int LibMain::RequestGPScriptFunctionSignatureList(GPScript_AllowedLocations, ExternalAPI_GPScriptFunctionDefinition **list)
 {
+    if (!lang::french())
+        for (auto &f : kFunctions)
+            for (const auto &e : kDescEn)
+                if (std::strcmp(e.name, f.functionName) == 0)
+                    f.description = e.text;
     *list = kFunctions;
     return static_cast<int>(sizeof(kFunctions) / sizeof(kFunctions[0]));
 }
@@ -416,9 +458,11 @@ void LibMain::OnOpen()
 {
     findKnobMidiDevice();
     consoleLog(device.isConnected()
-                   ? "Kontrol Lights : " + device.modelName() + " connecte"
-                   : std::string("Kontrol Lights : clavier MK2 non trouve. Nouvel essai toutes les 2 s ; "
-                                 "menu Extensions > diagnostic pour le detail."));
+                   ? std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.modelName() + tr(" connecte", " connected")
+                   : std::string(tr("Kontrol Lights : clavier MK2 non trouve. Nouvel essai toutes les 2 s ; "
+                                    "menu Extensions > diagnostic pour le detail.",
+                                    "Kontrol Lights: MK2 keyboard not found. Retrying every 2 s; "
+                                    "Extensions menu > diagnostics for details.")));
 }
 
 void LibMain::OnClose()
@@ -517,9 +561,9 @@ std::vector<Zone> LibMain::scanZones(bool logDetails)
             std::swap(z.low, z.high);
 
         if (logDetails)
-            consoleLog("Kontrol Lights : bloc '" + z.caption + "' (" + name + ") zone " + std::to_string(z.low) + "-" +
+            consoleLog(std::string(tr("Kontrol Lights : bloc '", "Kontrol Lights: block '")) + z.caption + "' (" + name + ") zone " + std::to_string(z.low) + "-" +
                        std::to_string(z.high) +
-                       (lowIdx < 0 || highIdx < 0 ? "  [parametres de plage non trouves]" : ""));
+                       (lowIdx < 0 || highIdx < 0 ? tr("  [parametres de plage non trouves]", "  [range parameters not found]") : ""));
 
         found.push_back({z, has(lname, "kontrol") || has(lname, "omni")});
     }
@@ -591,9 +635,10 @@ bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool 
                     targetsCurrent = true;
             }
         if (logDetails)
-            consoleLog("Kontrol Lights : carte [" + h + "] " +
-                       (targetsCurrent ? "pour cette variation"
-                                       : targetsAny ? "pour une autre variation" : "par defaut (toutes variations)"));
+            consoleLog(std::string(tr("Kontrol Lights : carte [", "Kontrol Lights: map [")) + h + "] " +
+                       (targetsCurrent ? tr("pour cette variation", "for this variation")
+                                       : targetsAny ? tr("pour une autre variation", "for another variation")
+                                                    : tr("par defaut (toutes variations)", "default (all variations)")));
         if (targetsCurrent && chosen.empty())
             chosen = h;
         if (!targetsAny && fallback.empty())
@@ -604,7 +649,8 @@ bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool 
     if (h.empty())
     {
         if (logDetails)
-            consoleLog("Kontrol Lights : aucune carte Kontrol Lights Map applicable (handle manquant ?)");
+            consoleLog(tr("Kontrol Lights : aucune carte Kontrol Lights Map applicable (handle manquant ?)",
+                          "Kontrol Lights: no applicable Kontrol Lights Map (missing handle?)"));
         return false;
     }
     std::string buttonsLog;
@@ -616,10 +662,10 @@ bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool 
             v = static_cast<int>(std::lround(getPluginParameter(h, idx, false) * 71.0));
         mapButtons[b] = static_cast<uint8_t>(std::clamp(v, 0, 71));
         if (mapButtons[b] != 0)
-            buttonsLog += " " + std::to_string(b + 1) + "=" + (mapButtons[b] == 1 ? std::string("eteint") : palette::nameFr(mapButtons[b]));
+            buttonsLog += " " + std::to_string(b + 1) + "=" + (mapButtons[b] == 1 ? colorName(0) : colorName(mapButtons[b]));
     }
     if (logDetails && !buttonsLog.empty())
-        consoleLog("Kontrol Lights : boutons du haut dans la carte :" + buttonsLog);
+        consoleLog(tr("Kontrol Lights : boutons du haut dans la carte :", "Kontrol Lights: top buttons in the map:") + buttonsLog);
 
     int painted = 0;
     for (int n = 0; n < 128; ++n)
@@ -636,9 +682,11 @@ bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool 
     if (logDetails)
     {
         const std::string vname = current >= 0 && current < count ? variations.at(static_cast<size_t>(current)) : "?";
-        consoleLog("Kontrol Lights : variation \"" + vname + "\" -> carte [" + h + "] : " + std::to_string(painted) +
-                   " note(s) reglee(s)" + (replace ? ", remplace les zones" : ", par-dessus les zones") +
-                   (yield ? ", lumieres laissees a Komplete Kontrol" : ""));
+        consoleLog(std::string(tr("Kontrol Lights : variation \"", "Kontrol Lights: variation \"")) + vname +
+                   tr("\" -> carte [", "\" -> map [") + h + "] : " + std::to_string(painted) +
+                   tr(" note(s) reglee(s)", " note(s) set") +
+                   (replace ? tr(", remplace les zones", ", replaces the zones") : tr(", par-dessus les zones", ", over the zones")) +
+                   (yield ? tr(", lumieres laissees a Komplete Kontrol", ", lights left to Komplete Kontrol") : ""));
     }
     return true;
 }
@@ -677,16 +725,15 @@ std::string LibMain::GetMenuName(int index)
 {
     switch (index)
     {
-    case 0: return "Kontrol Lights : test arc-en-ciel";
-    case 1: return "Kontrol Lights : tout eteindre";
-    case 2: return "Kontrol Lights : reafficher les zones";
-    case 3: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
-    case 4: return "Kontrol Lights : couleur des boutons du haut, suivante";
-    case 5: return "Kontrol Lights : couleur des boutons du haut, precedente";
-    case 6: return "Kontrol Lights : voyants des boutons au repos plus forts";
-    case 7: return "Kontrol Lights : voyants des boutons au repos plus faibles";
-    case 8: return "Kontrol Lights : boutons du haut, alterner appui simple / bascule";
-    default: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
+    case 0: return tr("Kontrol Lights : test arc-en-ciel", "Kontrol Lights: rainbow test");
+    case 1: return tr("Kontrol Lights : tout eteindre", "Kontrol Lights: all lights off");
+    case 2: return tr("Kontrol Lights : reafficher les zones", "Kontrol Lights: redraw zones");
+    case 4: return tr("Kontrol Lights : couleur des boutons du haut, suivante", "Kontrol Lights: top button color, next");
+    case 5: return tr("Kontrol Lights : couleur des boutons du haut, precedente", "Kontrol Lights: top button color, previous");
+    case 6: return tr("Kontrol Lights : voyants des boutons au repos plus forts", "Kontrol Lights: idle button lights brighter");
+    case 7: return tr("Kontrol Lights : voyants des boutons au repos plus faibles", "Kontrol Lights: idle button lights dimmer");
+    case 8: return tr("Kontrol Lights : boutons du haut, alterner appui simple / bascule", "Kontrol Lights: top buttons, switch single press / toggle");
+    default: return tr("Kontrol Lights : diagnostic des blocs MIDI In (console)", "Kontrol Lights: diagnostics (Script Logger)");
     }
 }
 
@@ -712,19 +759,19 @@ void LibMain::InvokeMenu(int index)
     }
     else
     {
-        consoleLog(std::string("Kontrol Lights : clavier ") +
-                   (device.isConnected() ? "connecte (" + device.modelName() + ")" : "NON connecte"));
-        consoleLog("Kontrol Lights : interfaces HID vues a la derniere recherche :\n" + device.probeReport());
-        consoleLog("Kontrol Lights : " + device.errorReport());
-        consoleLog("Kontrol Lights : " + device.inputReport());
-        consoleLog("Kontrol Lights : " + device.buttonLightsReport());
+        consoleLog(std::string(tr("Kontrol Lights : clavier ", "Kontrol Lights: keyboard ")) +
+                   (device.isConnected() ? tr("connecte (", "connected (") + device.modelName() + ")" : tr("NON connecte", "NOT connected")));
+        consoleLog(tr("Kontrol Lights : interfaces HID vues a la derniere recherche :\n", "Kontrol Lights: HID interfaces seen at last search:\n") + device.probeReport());
+        consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.errorReport());
+        consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.inputReport());
+        consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.buttonLightsReport());
         {
             std::lock_guard<std::mutex> lock(knobMutex);
-            std::string m = "Kontrol Lights : boutons rotatifs -> ";
+            std::string m = tr("Kontrol Lights : boutons rotatifs -> ", "Kontrol Lights: knobs -> ");
             if (!knobsToMidi)
-                m += "desactives (KK_SetKnobsToMidi)";
+                m += tr("desactives (KK_SetKnobsToMidi)", "disabled (KK_SetKnobsToMidi)");
             else if (knobDevice.empty())
-                m += "AUCUNE entree MIDI Komplete Kontrol trouvee (KK_SetKnobMidiDevice)";
+                m += tr("AUCUNE entree MIDI Komplete Kontrol trouvee (KK_SetKnobMidiDevice)", "NO Komplete Kontrol MIDI input found (KK_SetKnobMidiDevice)");
             else
             {
                 m += "\"" + knobDevice + "\" :";
@@ -732,30 +779,30 @@ void LibMain::InvokeMenu(int index)
                     m += " " + std::to_string(i + 1) + "=CC" + std::to_string(knobs[i].cc) + "/c" +
                          std::to_string(knobs[i].channel) + "(" + std::to_string(knobs[i].value) + ")";
             }
-            m += "\nKontrol Lights : boutons du haut :";
+            m += tr("\nKontrol Lights : boutons du haut :", "\nKontrol Lights: top buttons:");
             for (int i = 0; i < 8; ++i)
                 m += " " + std::to_string(i + 1) + "=CC" + std::to_string(buttons[i].cc) + "/c" +
-                     std::to_string(buttons[i].channel) + (buttons[i].toggle ? "(bascule)" : "");
+                     std::to_string(buttons[i].channel) + (buttons[i].toggle ? tr("(bascule)", "(toggle)") : "");
             consoleLog(m);
         }
         {
             std::string ins;
             for (int i = 0; i < getMidiInDeviceCount(); ++i)
                 ins += "  " + getMidiInDeviceName(i) + "\n";
-            consoleLog("Kontrol Lights : entrees MIDI vues par Gig Performer :\n" + ins);
+            consoleLog(tr("Kontrol Lights : entrees MIDI vues par Gig Performer :\n", "Kontrol Lights: MIDI inputs seen by Gig Performer:\n") + ins);
         }
-        consoleLog("Kontrol Lights : diagnostic du rackspace courant");
+        consoleLog(tr("Kontrol Lights : diagnostic du rackspace courant", "Kontrol Lights: current rackspace diagnostics"));
         {
             std::vector<std::string> all;
             getPluginList(all, false);
             std::string names;
             for (const auto &h : all)
                 names += "  [" + h + "] " + getPluginName(h, false) + "\n";
-            consoleLog("Kontrol Lights : blocs avec handle dans ce rackspace :\n" +
-                       (names.empty() ? std::string("  (aucun : donner un handle aux blocs MIDI In)\n") : names));
+            consoleLog(tr("Kontrol Lights : blocs avec handle dans ce rackspace :\n", "Kontrol Lights: blocks with a handle in this rackspace:\n") +
+                       (names.empty() ? std::string(tr("  (aucun : donner un handle aux blocs MIDI In)\n", "  (none: give the MIDI In blocks a handle)\n")) : names));
         }
         const auto zs = scanZones(true);
-        consoleLog("Kontrol Lights : " + std::to_string(zs.size()) + " zone(s) affichee(s)");
+        consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + std::to_string(zs.size()) + tr(" zone(s) affichee(s)", " zone(s) shown"));
         const auto image = zones::render(zs, layersInWhite);
         device.setAllNotes(image);
         device.publishZones(image);
@@ -837,21 +884,22 @@ void LibMain::adjustSetting(int index)
         if (index == 4 || index == 5)
         {
             buttonHue = (buttonHue - 1 + (index == 4 ? 1 : 16)) % 17 + 1;
-            msg = "couleur des boutons du haut : " + palette::nameFr(palette::colorIndex(buttonHue, 2));
+            msg = tr("couleur des boutons du haut : ", "top button color: ") + colorName(palette::colorIndex(buttonHue, 2));
         }
         else if (index == 6 || index == 7)
         {
             buttonIdle = std::clamp(buttonIdle + (index == 6 ? 1 : -1), 0, 4);
-            static const char *kIdle[] = {"eteints", "sombre", "moyen", "vif", "clair"};
-            msg = std::string("voyants au repos : ") + kIdle[buttonIdle];
+            static const char *kIdleFr[] = {"eteints", "sombre", "moyen", "vif", "clair"};
+            static const char *kIdleEn[] = {"off", "dark", "medium", "bright", "light"};
+            msg = std::string(tr("voyants au repos : ", "idle lights: ")) + (lang::french() ? kIdleFr : kIdleEn)[buttonIdle];
         }
         else if (index == 8)
         {
             buttonToggleAll = !buttonToggleAll;
             for (auto &b : buttons)
                 b.toggle = buttonToggleAll, b.state = false;
-            msg = buttonToggleAll ? "boutons du haut en mode bascule (127 puis 0)"
-                                  : "boutons du haut en appui simple (127 a chaque appui)";
+            msg = buttonToggleAll ? tr("boutons du haut en mode bascule (127 puis 0)", "top buttons in toggle mode (127 then 0)")
+                                  : tr("boutons du haut en appui simple (127 a chaque appui)", "top buttons in single press mode (127 on each press)");
         }
     }
     if (index == 8)
@@ -859,5 +907,5 @@ void LibMain::adjustSetting(int index)
             device.setButtonLight(k, false);
     applyButtonColors();
     saveSettings();
-    consoleLog("Kontrol Lights : " + msg + " (enregistre)");
+    consoleLog(std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + msg + tr(" (enregistre)", " (saved)"));
 }

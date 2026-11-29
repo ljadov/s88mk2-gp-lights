@@ -1,184 +1,186 @@
 # Kontrol Lights
 
-Allume les touches (light guide) d'un clavier **Komplete Kontrol S88 MK2** depuis
-**Gig Performer 5** sous Windows, pour voir d'un coup d'œil les splits et les layers
-de chaque rackspace. Fonctionne aussi en principe avec les S49 MK2 et S61 MK2.
+*English · [Français](README.fr.md)*
 
-Le projet contient deux pièces :
+Lights the keys (light guide) of a **Komplete Kontrol S88 MK2** keyboard from
+**Gig Performer 5** on Windows, so you can see the splits and layers of each
+rackspace at a glance. It also gives Gig Performer the keyboard's knobs and the
+8 buttons above the screens. It should also work with the S49 MK2 and S61 MK2.
 
-| Pièce | Fichier | Rôle |
+The project has two parts:
+
+| Part | File | Role |
 |---|---|---|
-| Extension Gig Performer | `KontrolLights.dll` | Parle au clavier en USB et affiche automatiquement les zones des blocs MIDI In |
-| Plugin VST3 « Kontrol Lights Map » | `KontrolLightsMap-vst3.zip` | Fenêtre d'édition pour choisir la couleur de chaque note, une par une ou par plages |
+| Gig Performer extension | `KontrolLights.dll` | Talks to the keyboard over USB and shows the zones of the MIDI In blocks automatically |
+| VST3 plugin "Kontrol Lights Map" | `KontrolLightsMap-vst3.zip` | Editor window to pick the color of each note, one by one or by range, and of the top buttons |
 
-L'extension suffit pour afficher les splits. Le plugin est optionnel.
+The extension alone is enough to show splits. The plugin is optional.
+
+The language follows Windows: French when Windows is in French, English otherwise.
 
 ---
 
 ## 1. Installation
 
-### Prérequis
-- Windows 10 ou 11, 64 bits
-- Gig Performer 5 (l'extension est construite avec le SDK v62)
-- Un Komplete Kontrol S88 MK2 branché en USB, avec les pilotes Native Instruments installés
+### Requirements
+- Windows 10 or 11, 64-bit
+- Gig Performer 5 (the extension is built with SDK v62)
+- A Komplete Kontrol S88 MK2 connected over USB, with the Native Instruments drivers installed
 
-### Télécharger
-Prends les deux fichiers dans la dernière version de la page
-[Releases](https://github.com/ljadov/s88mk2-gp-lights/releases/latest) du dépôt : `KontrolLights.dll` et `KontrolLightsMap-vst3.zip`.
+### Download
+Get both files from the latest
+[Releases](https://github.com/ljadov/s88mk2-gp-lights/releases/latest) page: `KontrolLights.dll` and `KontrolLightsMap-vst3.zip`.
 
-### Installer l'extension
-1. Ferme Gig Performer.
-2. Copie `KontrolLights.dll` dans `C:\ProgramData\Gig Performer\Extensions`.
-   Crée le dossier s'il n'existe pas. (`C:\ProgramData` est un dossier caché :
-   tape le chemin directement dans la barre d'adresse de l'Explorateur.)
-3. Relance Gig Performer. Il propose de charger l'extension « Kontrol Lights » : accepte.
-4. Vérifie : menu **Extensions > Kontrol Lights : test arc-en-ciel**. Les touches
-   doivent s'allumer en arc-en-ciel.
+### Install the extension
+1. Close Gig Performer.
+2. Copy `KontrolLights.dll` to `C:\ProgramData\Gig Performer\Extensions`.
+   Create the folder if it doesn't exist. (`C:\ProgramData` is hidden: type the
+   path directly in the Explorer address bar.)
+3. Start Gig Performer. It offers to load the "Kontrol Lights" extension: accept.
+4. Check: menu **Extensions > Kontrol Lights: rainbow test**. The keys should
+   light up as a rainbow.
 
-### Installer le plugin Kontrol Lights Map (optionnel)
-1. Décompresse `KontrolLightsMap-vst3.zip` dans `C:\Program Files\Common Files\VST3\`.
-   Tu dois obtenir le dossier `C:\Program Files\Common Files\VST3\Kontrol Lights Map.vst3`.
-2. Relance Gig Performer et laisse-le analyser les nouveaux plugins
-   (ou lance une nouvelle analyse depuis le gestionnaire de plugins).
+### Install the Kontrol Lights Map plugin (optional)
+1. Unzip `KontrolLightsMap-vst3.zip` into `C:\Program Files\Common Files\VST3\`.
+   You should get the folder `C:\Program Files\Common Files\VST3\Kontrol Lights Map.vst3`.
+2. Start Gig Performer and let it scan the new plugins
+   (or start a new scan from the plugin manager).
 
-### Mettre à jour
-Ferme Gig Performer, remplace les fichiers aux mêmes endroits, puis relance.
-
----
-
-## 2. Afficher les splits automatiquement
-
-C'est le comportement par défaut. À chaque changement de rackspace, de variation ou
-de partie de chanson, l'extension lit les blocs **MIDI In** du rackspace et allume
-la plage de notes acceptée par chacun (réglages Min Note / Max Note du bloc).
-
-1. **Donne un handle à chaque bloc MIDI In** : dans la vue câblage, clic droit sur
-   le bloc, puis définis son handle. Gig Performer ne montre aux extensions que les
-   blocs qui ont un handle. Sans handle, le bloc est ignoré.
-2. Sans indication, chaque bloc reçoit une teinte différente, dans cet ordre :
-   bleu, vert, orange, violet, jaune, rouge, cyan, fuchsia, puis les 8 autres teintes.
-3. Pour choisir la couleur, mets son nom dans le nom du bloc, avec la nuance si tu veux :
-   « Basse bleu », « Pad violet clair », « Lead rouge sombre », « Strings mint light ».
-   Tous les noms sont dans la [charte de couleurs](#4-charte-de-couleurs).
-4. Les touches couvertes par plusieurs blocs (layers) s'allument en **blanc**.
-5. S'il y a des blocs MIDI In du Komplete Kontrol ou en OMNI, les blocs des autres
-   contrôleurs sont ignorés.
-
-Si tu changes la plage d'un bloc sans changer de rackspace, utilise
-**Extensions > Kontrol Lights : reafficher les zones**.
+### Update
+Close Gig Performer, replace the files in the same places, then restart. When both
+files change in a release, update both: they share data and must be the same version.
 
 ---
 
-## 3. Choisir la couleur de chaque note (Kontrol Lights Map)
+## 2. Show splits automatically
 
-1. Insère « Kontrol Lights Map » dans le rackspace. Pas besoin de le câbler : il
-   ne touche pas au son.
-2. **Donne-lui un handle** (clic droit sur le bloc). C'est ce qui permet à
-   l'extension de relire ses couleurs à chaque changement de rackspace.
-3. Ouvre son éditeur :
-   - clic sur une touche pour la sélectionner ;
-   - glisser, ou Maj+clic, pour sélectionner une plage ;
-   - Ctrl+clic pour ajouter ou retirer des notes une à une ;
-   - clic sur une couleur de la palette pour l'appliquer à la sélection.
-4. Le clavier se met à jour en direct pendant l'édition.
+This is the default behavior. At every rackspace, variation or song part change,
+the extension reads the rackspace's **MIDI In** blocks and lights the note range
+each one accepts (the block's Min Note / Max Note settings).
 
-Boutons :
-- **Transparent** : la touche garde la couleur de sa zone MIDI In. L'éditeur montre
-  cette couleur avec des hachures.
-- **Éteint** : la touche reste éteinte, même si une zone la couvre.
-- **Remplacer les zones MIDI In** : seules les couleurs du plugin sont affichées.
-- **Laisser les lumières à Komplete Kontrol** : dans ce rackspace, l'extension ne touche
-  plus au light guide (même effet que `KK_SetYield(true)`, sans script). Enregistré avec le rackspace.
-- **Tout sélectionner** et **Tout effacer**.
+1. **Give each MIDI In block a handle**: in the wiring view, right-click the block
+   and set its handle. Gig Performer only shows extensions the blocks that have a
+   handle. A block without a handle is ignored.
+2. By default each block gets a different hue, in this order: blue, green, orange,
+   violet, yellow, red, cyan, fuchsia, then the 8 other hues.
+3. To choose the color, put its name in the block's name, with a shade if you like:
+   "Bass blue", "Pad violet light", "Lead red dark", "Strings mint light".
+   All names are in the [color chart](#4-color-chart).
+4. Keys covered by several blocks (layers) light up **white**.
+5. If there are Komplete Kontrol or OMNI MIDI In blocks, blocks for other
+   controllers are ignored.
 
-Les couleurs sont enregistrées avec le rackspace, comme les réglages de n'importe
-quel plugin.
-
-### Couleur des boutons du haut
-
-La rangée « Boutons du haut (au repos) », au-dessus du clavier dans l'éditeur, règle la
-couleur au repos de chacun des 8 boutons au-dessus des écrans : clique un bouton
-(Ctrl+clic ou Maj+clic pour en prendre plusieurs), puis une couleur de la palette.
-« Éteint » éteint son voyant ; « Transparent » le remet au réglage du menu de
-l'extension. À l'appui, le voyant fait un éclair dans la même teinte, en nuance claire.
-Un bouton laissé au réglage du menu est dessiné hachuré, dans la couleur du menu.
-Ces couleurs suivent la carte choisie, donc la variation, comme les couleurs des touches.
-
-### Des couleurs différentes selon la variation (parties de chanson)
-
-Un rackspace peut contenir plusieurs Kontrol Lights Map : un par variation qui doit
-avoir ses propres couleurs. L'extension choisit la carte selon la variation active.
-
-1. Insère un Kontrol Lights Map par variation concernée.
-2. Mets le **nom de la variation** dans son handle (ou son nom affiché) :
-   par exemple `Map Couplet` et `Map Refrain` pour les variations « Couplet » et
-   « Refrain ». On peut aussi utiliser le numéro : `Map V2` vise la 2e variation.
-3. Une carte dont le nom ne vise aucune variation (par exemple `Map`) sert de carte
-   par défaut pour toutes les autres variations.
-
-Les couleurs changent dès que la variation change, donc aussi à chaque partie de
-chanson. La case « Laisser les lumières à Komplete Kontrol » suit la même règle :
-elle ne vaut que pour la variation de sa carte. Le diagnostic indique quelle carte
-a été choisie.
-
-Pendant l'édition, le clavier montre la carte ouverte, même si elle vise une autre
-variation. Change de variation (ou utilise « reafficher les zones ») pour revenir à
-l'affichage normal. Les couleurs de l'éditeur sont une approximation de celles du clavier.
+If you change a block's range without changing rackspace, use
+**Extensions > Kontrol Lights: redraw zones**.
 
 ---
 
-## 4. Charte de couleurs
+## 3. Choose the color of each note (Kontrol Lights Map)
 
-Le clavier offre **17 teintes** (16 couleurs et le blanc) en **4 nuances**, soit 68 couleurs.
-Chaque couleur a un nom, utilisable partout : dans le nom d'un bloc MIDI In, en GPScript
-et dans Kontrol Lights Map (le nom s'affiche quand la souris passe sur une couleur).
+1. Insert "Kontrol Lights Map" in the rackspace. No need to wire it: it doesn't
+   touch the audio.
+2. **Give it a handle** (right-click the block). This is what lets the extension
+   read its colors back at every rackspace change.
+3. Open its editor:
+   - click a key to select it;
+   - drag, or Shift+click, to select a range;
+   - Ctrl+click to add or remove notes one by one;
+   - click a palette color to apply it to the selection.
+4. The keyboard updates live while you edit.
 
-![Charte de couleurs](docs/palette.svg)
+Buttons:
+- **Transparent**: the key keeps the color of its MIDI In zone. The editor shows
+  that color hatched.
+- **Off**: the key stays dark, even if a zone covers it.
+- **Replace MIDI In zones**: only the plugin's colors are shown.
+- **Leave the lights to Komplete Kontrol**: in this rackspace, the extension leaves
+  the light guide alone (same as `KK_SetYield(true)`, without a script). Saved with the rackspace.
+- **Select all** and **Clear all**.
 
-**Comment écrire un nom :** la teinte, puis éventuellement la nuance.
-`bleu` (nuance vive par défaut), `bleu clair`, `bleu moyen`, `bleu sombre`.
-En anglais : `blue`, `blue light`, `blue medium`, `blue dark`.
-On peut aussi écrire la nuance en chiffre : `bleu 0` (sombre) à `bleu 3` (clair).
-Majuscules et accents sont ignorés : `Doré`, `dore` et `DORE` sont équivalents.
+Colors are saved with the rackspace, like any plugin's settings.
 
-| Teinte | Français | English | Clair | Vif | Moyen | Sombre |
+### Top button colors
+
+The "Top buttons (idle)" row above the keyboard in the editor sets the idle color of
+each of the 8 buttons above the screens: click a button (Ctrl+click or Shift+click for
+several), then a palette color. "Off" turns its light off; "Transparent" puts it back
+to the extension's menu setting. When pressed, the light flashes in the same hue, in a
+lighter shade. A button left on the menu setting is drawn hatched, in the menu color.
+These colors follow the chosen map, so the variation, like the key colors.
+
+### Different colors per variation (song parts)
+
+A rackspace can hold several Kontrol Lights Map: one per variation that needs its own
+colors. The extension picks the map from the active variation.
+
+1. Insert one Kontrol Lights Map per variation concerned.
+2. Put the **variation name** in its handle (or its displayed name): for example
+   `Map Verse` and `Map Chorus` for the "Verse" and "Chorus" variations. You can also
+   use the number: `Map V2` targets the 2nd variation.
+3. A map whose name targets no variation (for example `Map`) is the default map for
+   all other variations.
+
+Colors change as soon as the variation changes, so also at every song part. The
+"Leave the lights to Komplete Kontrol" box follows the same rule: it only applies to
+its map's variation. The diagnostics tell which map was chosen.
+
+While editing, the keyboard shows the open map, even if it targets another variation.
+Change variation (or use "redraw zones") to go back to the normal display. The
+editor's colors are an approximation of the keyboard's.
+
+---
+
+## 4. Color chart
+
+The keyboard offers **17 hues** (16 colors and white) in **4 shades**, so 68 colors.
+Each color has a name you can use everywhere: in a MIDI In block's name, in GPScript
+and in Kontrol Lights Map (the name shows when the mouse is over a color).
+
+![Color chart](docs/palette.svg)
+
+**How to write a name:** the hue, then optionally the shade.
+`blue` (bright shade by default), `blue light`, `blue medium`, `blue dark`.
+French names work too: `bleu`, `bleu clair`, `bleu moyen`, `bleu sombre`.
+The shade can also be a digit: `blue 0` (dark) to `blue 3` (light).
+Case and accents are ignored.
+
+| Hue | English | Français | Light | Bright | Medium | Dark |
 |---|---|---|---|---|---|---|
-| 1 | rouge | red | 7 | 6 | 5 | 4 |
+| 1 | red | rouge | 7 | 6 | 5 | 4 |
 | 2 | orange | orange | 11 | 10 | 9 | 8 |
-| 3 | ambre | amber | 15 | 14 | 13 | 12 |
-| 4 | doré | gold | 19 | 18 | 17 | 16 |
-| 5 | jaune | yellow | 23 | 22 | 21 | 20 |
+| 3 | amber | ambre | 15 | 14 | 13 | 12 |
+| 4 | gold | doré | 19 | 18 | 17 | 16 |
+| 5 | yellow | jaune | 23 | 22 | 21 | 20 |
 | 6 | lime | lime | 27 | 26 | 25 | 24 |
-| 7 | vert | green | 31 | 30 | 29 | 28 |
-| 8 | menthe | mint | 35 | 34 | 33 | 32 |
+| 7 | green | vert | 31 | 30 | 29 | 28 |
+| 8 | mint | menthe | 35 | 34 | 33 | 32 |
 | 9 | cyan | cyan | 39 | 38 | 37 | 36 |
 | 10 | turquoise | turquoise | 43 | 42 | 41 | 40 |
-| 11 | bleu | blue | 47 | 46 | 45 | 44 |
-| 12 | prune | plum | 51 | 50 | 49 | 48 |
+| 11 | blue | bleu | 47 | 46 | 45 | 44 |
+| 12 | plum | prune | 51 | 50 | 49 | 48 |
 | 13 | violet | violet | 55 | 54 | 53 | 52 |
-| 14 | pourpre | purple | 59 | 58 | 57 | 56 |
+| 14 | purple | pourpre | 59 | 58 | 57 | 56 |
 | 15 | magenta | magenta | 63 | 62 | 61 | 60 |
 | 16 | fuchsia | fuchsia | 67 | 66 | 65 | 64 |
-| 17 | blanc | white | 71 | 70 | 69 | 68 |
+| 17 | white | blanc | 71 | 70 | 69 | 68 |
 
-Les nombres sont les numéros de couleur envoyés au clavier (teinte × 4 + nuance),
-utilisables directement avec `KK_SetKey` et `KK_SetRange`. 0 éteint la touche.
-Mots acceptés en plus : `rose` / `pink` (fuchsia), `mauve` (violet), `indigo` (prune),
-`aqua` (cyan), `marine` (bleu), `foncé` / `deep` (sombre), `pâle` / `pastel` (clair).
+The numbers are the color numbers sent to the keyboard (hue × 4 + shade), usable
+directly with `KK_SetKey` and `KK_SetRange`. 0 turns the key off.
+Extra words accepted: `pink` / `rose` (fuchsia), `mauve` (violet), `indigo` (plum),
+`aqua` (cyan), `marine` (blue), `deep` / `foncé` (dark), `pastel` / `pâle` (light).
 
-Les couleurs de l'image sont une approximation : le rendu réel dépend des LED du clavier.
+The image colors are an approximation: the real look depends on the keyboard's LEDs.
 
 ---
 
-## 5. Cohabiter avec le plugin Komplete Kontrol
+## 5. Living with the Komplete Kontrol plugin
 
-Le plugin Komplete Kontrol (via NI Hardware Integration Agent) écrit lui aussi sur
-le light guide. L'extension renvoie ses couleurs toutes les 250 ms et se reconnecte
-en une demi-seconde, pour reprendre la main. Un bref clignotement est possible quand
-Komplete Kontrol écrit à son tour.
+The Komplete Kontrol plugin (through NI Hardware Integration Agent) also writes to
+the light guide. The extension resends its colors every 250 ms and reconnects within
+half a second to take over again. A short flicker is possible when Komplete Kontrol
+writes in turn.
 
-Dans un rackspace où tu préfères l'affichage de Komplete Kontrol, ajoute dans le
-script du rackspace :
+In a rackspace where you prefer Komplete Kontrol's display, add to the rackspace script:
 
 ```
 On Activate
@@ -186,149 +188,154 @@ On Activate
 End
 ```
 
-L'extension ne touche alors plus aux lumières dans ce rackspace et reprend au
-rackspace suivant.
+The extension then leaves the lights alone in this rackspace and takes over again
+in the next one.
 
-Sans écrire de script : insère Kontrol Lights Map dans ce rackspace (avec un handle)
-et coche **Laisser les lumières à Komplete Kontrol**.
+Without a script: insert Kontrol Lights Map in this rackspace (with a handle) and
+tick **Leave the lights to Komplete Kontrol**.
 
 ---
 
-## 6. Diagnostic et dépannage
+## 6. Diagnostics and troubleshooting
 
-Menu **Extensions > Kontrol Lights : diagnostic des blocs MIDI In**, puis ouvre le
-**Script Logger** (menu Window de Gig Performer) pour lire le résultat. Il indique :
-- si le clavier est connecté, et les interfaces USB Native Instruments vues par Windows ;
-- le nombre d'erreurs d'écriture et la dernière erreur ;
-- les blocs avec handle du rackspace et la plage lue pour chaque bloc MIDI In ;
-- le plugin Kontrol Lights Map trouvé et le nombre de notes réglées.
+Menu **Extensions > Kontrol Lights: diagnostics**, then open the **Script Logger**
+(Gig Performer's Window menu) to read the result. It shows:
+- whether the keyboard is connected, and the Native Instruments USB interfaces Windows sees;
+- the number of write errors and the last error;
+- the knob and button USB messages, the MIDI input used and the top button lights;
+- the rackspace blocks that have a handle and the range read for each MIDI In block;
+- the Kontrol Lights Map found and the number of notes set.
 
-| Symptôme | À vérifier |
+| Symptom | What to check |
 |---|---|
-| « L'extension est trop vieille » | Utilise la dernière `KontrolLights.dll` (SDK v62, Gig Performer 5) |
-| « clavier MK2 non trouvé » | Clavier branché et allumé ; lis la liste des interfaces dans le diagnostic |
-| « 0 zone(s) affichee(s) » | Les blocs MIDI In ont-ils un handle ? |
-| Les lumières s'effacent dans certains rackspaces | Plugin Komplete Kontrol présent : voir la section 5 |
-| Un bouton rotatif (CC) n'est plus reçu | Voir « Boutons rotatifs » ci-dessous |
-| Les couleurs du plugin ne reviennent pas au changement de rackspace | Le bloc Kontrol Lights Map a-t-il un handle ? |
+| "The extension is too old" | Use the latest `KontrolLights.dll` (SDK v62, Gig Performer 5) |
+| "MK2 keyboard not found" | Keyboard plugged in and on; read the interface list in the diagnostics |
+| "0 zone(s) shown" | Do the MIDI In blocks have a handle? |
+| Lights get erased in some rackspaces | Komplete Kontrol plugin present: see section 5 |
+| A knob (CC) is no longer received | See "Knobs and top buttons" below |
+| Plugin colors don't come back at rackspace change | Does the Kontrol Lights Map block have a handle? |
 
-### Clavier en « mode MIDI » (touches toutes bleues) sans plugin Komplete Kontrol
+### Keyboard in "MIDI mode" (all keys blue) without the Komplete Kontrol plugin
 
-Quand aucun plugin Komplete Kontrol n'est chargé, le service Native Instruments remet
-le clavier en mode MIDI : toutes les touches redeviennent bleues. L'extension renvoie
-chaque seconde le message qui repasse le clavier en mode light guide, ce qui suffit
-(vérifié sur un S88 MK2 sous Windows). Si les touches restent bleues malgré tout, le dernier recours est d'arrêter les
-services Native Instruments (Windows : `services.msc`, chercher « NI Hardware Service »,
-« NI Host Integration Agent » et « NTK Daemon » ; noms à vérifier sur ta machine).
-Contrepartie : le plugin Komplete Kontrol ne pilote plus le clavier (boutons, écrans,
-navigation) tant que ces services sont arrêtés. Les notes MIDI fonctionnent toujours.
+When no Komplete Kontrol plugin is loaded, the Native Instruments service puts the
+keyboard back in MIDI mode: all keys turn blue again. The extension resends every
+second the message that puts the keyboard back in light guide mode, which is enough
+(checked on an S88 MK2 on Windows). If the keys still stay blue, the last resort is
+to stop the Native Instruments services (Windows: `services.msc`, look for "NI Hardware
+Service", "NI Host Integration Agent" and "NTK Daemon"; check the names on your machine).
+Downside: the Komplete Kontrol plugin no longer drives the keyboard (buttons, screens,
+navigation) while these services are stopped. MIDI notes still work.
 
-### Boutons rotatifs (CC) qui ne répondent plus
+### Knobs and top buttons
 
-Pour piloter le light guide, l'extension passe le clavier dans le même mode que le
-logiciel Komplete Kontrol. Dans ce mode, le clavier n'envoie plus les CC MIDI de ses
-8 boutons rotatifs : il les envoie par USB. L'extension les lit et les renvoie à
-Gig Performer comme des CC MIDI venant de l'entrée « Komplete Kontrol - 1 »
-(bouton 1 = CC 14 ... bouton 8 = CC 21, canal 1, comme le modèle MIDI par défaut).
-Le MIDI Learn de Gig Performer fonctionne donc comme avant.
+To drive the light guide, the extension puts the keyboard in the same mode as the
+Komplete Kontrol software. In this mode, the keyboard no longer sends MIDI CCs for its
+8 knobs: it sends them over USB. The extension reads them and passes them to
+Gig Performer as MIDI CCs coming from the "Komplete Kontrol - 1" input
+(knob 1 = CC 14 ... knob 8 = CC 21, channel 1, like the default MIDI template).
+Gig Performer's MIDI Learn works as before.
 
-- Autres numéros de CC : `KK_SetKnobCC(1, 74, 1)` (bouton, CC, canal).
-- Trop lent ou trop rapide : `KK_SetKnobSensitivity(2)` (plus petit = plus rapide, 4 par défaut).
-- Valeur de départ d'un bouton : `KK_SetKnobValue(1, 64)`.
-- Entrée MIDI qui reçoit les CC : détectée seule ; sinon `KK_SetKnobMidiDevice("Komplete Kontrol - 1")`.
-- Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
+- Other CC numbers: `KK_SetKnobCC(1, 74, 1)` (knob, CC, channel).
+- Too slow or too fast: `KK_SetKnobSensitivity(2)` (smaller = faster, 4 by default).
+- Starting value of a knob: `KK_SetKnobValue(1, 64)`.
+- MIDI input that receives the CCs: detected automatically; otherwise `KK_SetKnobMidiDevice("Komplete Kontrol - 1")`.
 
-Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
-bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leurs voyants
-restent faiblement allumés en tout temps (blanc par défaut) et font un bref éclair à chaque appui.
-Ils utilisent la même charte de couleurs que les touches.
+The keyboard screens can't show the knob values in this mode: they are drawn by the
+Native Instruments software only. Use Gig Performer widgets to see the values.
 
-- Autres numéros : `KK_SetButtonCC(1, 80, 1)` (bouton, CC, canal).
-- Mode bascule (un appui = 127, l'appui suivant = 0, voyant allumé à 127) : `KK_SetButtonToggle(1, true)`.
-- Allumer ou éteindre un voyant depuis un script : `KK_SetButtonLight(1, true)`.
-- Couleurs d'un bouton (0 = tous) au repos et à l'appui : `KK_SetButtonColor(1, KK_ColorByName("bleu sombre"), KK_ColorByName("bleu clair"))`.
+The 8 buttons above the screens are also sent as CCs: button 1 = CC 112 ...
+button 8 = CC 119, channel 1, one value (127) on each press and nothing on release.
+Their lights stay dimly lit at all times (white by default) and flash briefly on each
+press. They use the same color chart as the keys.
 
-Réglages sans script, dans le menu **Extensions** de Gig Performer (le résultat
-s'affiche dans le Script Logger et est enregistré pour les prochaines séances) :
-- « couleur des boutons du haut, suivante / précédente » (les 17 couleurs de la charte) ;
-- « voyants des boutons au repos plus forts / plus faibles » (éteints, sombre, moyen, vif, clair) ;
-- « boutons du haut, alterner appui simple / bascule ».
+- Other numbers: `KK_SetButtonCC(1, 80, 1)` (button, CC, channel).
+- Toggle mode (one press = 127, next press = 0, light on at 127): `KK_SetButtonToggle(1, true)`.
+- Turn a light on or off from a script: `KK_SetButtonLight(1, true)`.
+- Idle and pressed colors of a button (0 = all): `KK_SetButtonColor(1, KK_ColorByName("blue dark"), KK_ColorByName("blue light"))`.
 
-Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
-est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.
+Settings without a script, in Gig Performer's **Extensions** menu (the result shows
+in the Script Logger and is saved for next time):
+- "top button color, next / previous" (the 17 colors of the chart);
+- "idle button lights brighter / dimmer" (off, dark, medium, bright, light);
+- "top buttons, switch single press / toggle".
 
-Test sans Gig Performer : installe Python, puis `pip install hidapi` et
-`python tools/test_lightguide.py`. Le script liste les interfaces USB du clavier et
-fait un balayage arc-en-ciel.
+The CCs are not passed on when "Leave the lights to Komplete Kontrol" is ticked
+(or `KK_SetYield(true)`), since the keyboard then sends them itself.
+
+Test without Gig Performer: install Python, then `pip install hidapi` and
+`python tools/test_lightguide.py`. The script lists the keyboard's USB interfaces and
+does a rainbow sweep.
 
 ---
 
-## 7. Fonctions GPScript
+## 7. GPScript functions
 
-Utilisables dans les scripts de rackspace, de chanson, de gig et les scriptlets.
+Usable in rackspace, song and gig scripts and in scriptlets.
 
-| Fonction | Rôle |
+| Function | Role |
 |---|---|
-| `KK_SetKeyByName(note, name)` | allume une touche avec une couleur nommée : `KK_SetKeyByName(60, "bleu clair")` |
-| `KK_SetRangeByName(low, high, name)` | allume une plage avec une couleur nommée |
-| `KK_ColorByName(name)` | renvoie le numéro d'une couleur nommée (0 si le nom est inconnu) |
-| `KK_SetKey(note, color)` | allume une touche (note MIDI ; 21 = A0, la plus grave du S88) |
-| `KK_SetRange(low, high, color)` | allume une plage, bornes incluses |
-| `KK_Clear()` | éteint tout |
-| `KK_Color(hue, shade)` | renvoie une couleur par numéros : teinte 1 à 17, nuance 0 (sombre) à 3 (clair) |
-| `KK_IsConnected()` | vrai si le clavier est détecté |
-| `KK_SetAutoZones(bool)` | active ou désactive les zones automatiques (actives par défaut) |
-| `KK_RefreshZones()` | relit les blocs MIDI In et réaffiche |
-| `KK_SetZoneColor(handle, color)` | force la couleur de la zone d'un bloc MIDI In dans ce rackspace : `KK_SetZoneColor("Basse", KK_ColorByName("bleu clair"))` |
-| `KK_SetYield(bool)` | `true` : laisse le light guide au plugin Komplete Kontrol dans ce rackspace |
-| `KK_SetButtonCC(button, cc, channel)` | bouton du haut 1 à 8 → CC et canal (par défaut CC 112 à 119, canal 1) |
-| `KK_SetButtonToggle(button, bool)` | `true` : chaque appui bascule entre 127 et 0 |
-| `KK_SetButtonColor(button, idle, active)` | couleurs d'un bouton du haut (0 = tous) au repos et à l'appui |
-| `KK_SetButtonLight(button, bool)` | allume ou éteint le voyant d'un bouton du haut |
-| `KK_SetKnobCC(knob, cc, channel)` | bouton rotatif 1 à 8 → CC et canal (par défaut CC 14 à 21, canal 1) |
-| `KK_SetKnobSensitivity(n)` | sensibilité des boutons rotatifs (4 par défaut, plus petit = plus rapide) |
-| `KK_SetKnobValue(knob, value)` | valeur de départ 0 à 127 d'un bouton rotatif |
-| `KK_SetKnobsToMidi(bool)` | active ou désactive l'envoi des boutons rotatifs en CC (actif par défaut) |
-| `KK_SetKnobMidiDevice(name)` | entrée MIDI qui reçoit ces CC (vide = automatique) |
-| `KK_SetAutoClear(bool)` | éteint tout à chaque rackspace (quand les zones automatiques sont désactivées) |
+| `KK_SetKeyByName(note, name)` | lights a key with a named color: `KK_SetKeyByName(60, "blue light")` |
+| `KK_SetRangeByName(low, high, name)` | lights a range with a named color |
+| `KK_ColorByName(name)` | returns the number of a named color (0 if the name is unknown) |
+| `KK_SetKey(note, color)` | lights a key (MIDI note; 21 = A0, the lowest on the S88) |
+| `KK_SetRange(low, high, color)` | lights a range, inclusive |
+| `KK_Clear()` | turns everything off |
+| `KK_Color(hue, shade)` | returns a color by numbers: hue 1 to 17, shade 0 (dark) to 3 (light) |
+| `KK_IsConnected()` | true when the keyboard is detected |
+| `KK_SetAutoZones(bool)` | turns automatic zones on or off (on by default) |
+| `KK_RefreshZones()` | re-reads the MIDI In blocks and redraws |
+| `KK_SetZoneColor(handle, color)` | forces the zone color of a MIDI In block in this rackspace: `KK_SetZoneColor("Bass", KK_ColorByName("blue light"))` |
+| `KK_SetYield(bool)` | `true`: leaves the light guide to the Komplete Kontrol plugin in this rackspace |
+| `KK_SetButtonCC(button, cc, channel)` | top button 1 to 8 → CC and channel (default CC 112 to 119, channel 1) |
+| `KK_SetButtonToggle(button, bool)` | `true`: each press toggles between 127 and 0 |
+| `KK_SetButtonColor(button, idle, active)` | idle and pressed colors of a top button (0 = all) |
+| `KK_SetButtonLight(button, bool)` | turns a top button light on or off |
+| `KK_SetKnobCC(knob, cc, channel)` | knob 1 to 8 → CC and channel (default CC 14 to 21, channel 1) |
+| `KK_SetKnobSensitivity(n)` | knob sensitivity (4 by default, smaller = faster) |
+| `KK_SetKnobValue(knob, value)` | starting value 0 to 127 of a knob |
+| `KK_SetKnobsToMidi(bool)` | turns sending the knobs as CCs on or off (on by default) |
+| `KK_SetKnobMidiDevice(name)` | MIDI input that receives these CCs (empty = automatic) |
+| `KK_SetAutoClear(bool)` | turns everything off at every rackspace (when automatic zones are off) |
 
-Exemple : `scripts/example_rackspace.gpscript`.
+Example: `scripts/example_rackspace.gpscript`.
 
 ---
 
-## 8. Compiler soi-même
+## 8. Build it yourself
 
-**Extension** (dossier racine) :
+**Extension** (root folder):
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
-cmake --install build --config Release   # copie la DLL dans le dossier Extensions
+cmake --install build --config Release   # copies the DLL to the Extensions folder
 ```
 
-**Plugin** (dossier `plugin/`, JUCE 7.0.12 téléchargé automatiquement) :
+**Plugin** (`plugin/` folder, JUCE 7.0.12 downloaded automatically):
 ```
 cmake -S plugin -B build-plugin -DCMAKE_BUILD_TYPE=Release
 cmake --build build-plugin --config Release
 ```
 
-Sous Windows : Visual Studio 2022 et CMake. Depuis Linux, ajoute
-`-DCMAKE_TOOLCHAIN_FILE=mingw-toolchain.cmake` (MinGW-w64) ; c'est ainsi que les
-binaires de la release ont été produits.
+On Windows: Visual Studio 2022 and CMake. From Linux, add
+`-DCMAKE_TOOLCHAIN_FILE=mingw-toolchain.cmake` (MinGW-w64); this is how the release
+binaries were built.
 
-## Organisation du code
+## Code layout
 
-| Dossier | Contenu |
+| Folder | Contents |
 |---|---|
-| `src/` | Extension : `LibMain` (lien avec Gig Performer), `KontrolDevice` (USB HID), `Zones` (calcul des zones) |
-| `plugin/` | Plugin VST3 Kontrol Lights Map (JUCE) |
-| `shared/` | Format de la mémoire partagée entre l'extension et le plugin |
-| `scripts/` | Exemple de script GPScript |
-| `tools/` | Test Python du clavier, tests unitaires, génération de `docs/palette.svg` |
-| `docs/` | Image de la charte de couleurs |
+| `src/` | Extension: `LibMain` (Gig Performer glue), `KontrolDevice` (USB HID), `Zones` (zone computation) |
+| `plugin/` | Kontrol Lights Map VST3 plugin (JUCE) |
+| `shared/` | Shared memory format between the extension and the plugin, palette, language |
+| `scripts/` | Example GPScript |
+| `tools/` | Python keyboard test, unit tests, generation of `docs/palette.svg` |
+| `docs/` | Color chart image |
 
-## Limites connues
-- Le protocole USB du light guide n'est pas documenté par Native Instruments ; il
-  vient de [SynthesiaKontrol](https://github.com/ojacques/SynthesiaKontrol).
-- La palette affichée par le plugin est une approximation des couleurs du clavier.
-- La transposition d'un bloc MIDI In n'est pas prise en compte : la zone affichée
-  est la plage de notes acceptée par le bloc.
+## Known limits
+- The light guide USB protocol is not documented by Native Instruments; it comes from
+  [SynthesiaKontrol](https://github.com/ojacques/SynthesiaKontrol). The knob, button
+  and button light layout was found on a real S88 MK2.
+- The keyboard screens are not driven (they belong to the Native Instruments software).
+- The palette shown by the plugin is an approximation of the keyboard's colors.
+- A MIDI In block's transpose is not taken into account: the zone shown is the note
+  range accepted by the block.
