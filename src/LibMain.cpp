@@ -202,6 +202,7 @@ void LibMain::OnClose()
 void LibMain::OnRackspaceActivated()
 {
     device.setPaused(false); // KK_SetYield ne vaut que pour le rackspace qui l'appelle
+    pausedByMap = false;
     colorOverrides.clear(); // les couleurs forcees sont propres a chaque rackspace
     if (autoZones)
         refreshZones();
@@ -318,35 +319,87 @@ std::vector<Zone> LibMain::scanZones(bool logDetails)
     return out;
 }
 
+namespace
+{
+// Le nom (handle + caption) d'un plugin Kontrol Lights Map vise-t-il cette variation ?
+// Oui s'il contient le nom de la variation (mot entier, sans tenir compte des majuscules ni
+// des accents) ou "V<numero>" (V1 = premiere variation).
+bool mapTargetsVariation(const std::string &label, const std::string &variationName, int variationIndex)
+{
+    const std::string l = palette::fold(label);
+    const std::string vn = palette::fold(variationName);
+    if (!vn.empty() && palette::detail::findWord(l, vn) != std::string::npos)
+        return true;
+    return palette::detail::findWord(l, "v" + std::to_string(variationIndex + 1)) != std::string::npos;
+}
+} // namespace
+
 bool LibMain::readNoteMap(std::array<uint8_t, 128> &colors, bool &replace, bool &yield, bool logDetails)
 {
     std::vector<std::string> handles;
     getPluginList(handles, false);
+
+    // Variations du rackspace courant
+    const int rack = getCurrentRackspaceIndex();
+    const int current = getCurrentVariationIndex();
+    std::vector<std::string> variations;
+    const int count = rack >= 0 ? getVariationCount(rack) : 0;
+    for (int i = 0; i < count; ++i)
+        variations.push_back(getVariationName(rack, i));
+
+    // Choix de la carte : celle qui vise la variation courante, sinon une carte qui ne vise
+    // aucune variation (carte par defaut du rackspace).
+    std::string chosen, fallback;
     for (const auto &h : handles)
     {
         if (!has(lower(getPluginName(h, false)), "kontrol lights map"))
             continue;
-        int painted = 0;
-        for (int n = 0; n < 128; ++n)
-        {
-            int v = zones::parseNote(getPluginParameterText(h, n, false)); // texte = nombre entier
-            if (v < 0 || v > 71)
-                v = static_cast<int>(std::lround(getPluginParameter(h, n, false) * 71.0));
-            colors[n] = static_cast<uint8_t>(std::clamp(v, 0, 71));
-            if (colors[n] != 0)
-                ++painted;
-        }
-        replace = getPluginParameter(h, 128, false) > 0.5;
-        yield = getPluginParameter(h, 129, false) > 0.5;
+        const std::string label = h + " " + getPluginCaption(h, false);
+        bool targetsAny = false, targetsCurrent = false;
+        for (int i = 0; i < count; ++i)
+            if (mapTargetsVariation(label, variations.at(static_cast<size_t>(i)), i))
+            {
+                targetsAny = true;
+                if (i == current)
+                    targetsCurrent = true;
+            }
         if (logDetails)
-            consoleLog("Kontrol Lights : carte de notes [" + h + "] : " + std::to_string(painted) + " note(s) reglee(s)" +
-                       (replace ? ", remplace les zones" : ", par-dessus les zones") +
-                       (yield ? ", lumieres laissees a Komplete Kontrol" : ""));
-        return true;
+            consoleLog("Kontrol Lights : carte [" + h + "] " +
+                       (targetsCurrent ? "pour cette variation"
+                                       : targetsAny ? "pour une autre variation" : "par defaut (toutes variations)"));
+        if (targetsCurrent && chosen.empty())
+            chosen = h;
+        if (!targetsAny && fallback.empty())
+            fallback = h;
     }
+    const std::string h = chosen.empty() ? fallback : chosen;
+    if (h.empty())
+    {
+        if (logDetails)
+            consoleLog("Kontrol Lights : aucune carte Kontrol Lights Map applicable (handle manquant ?)");
+        return false;
+    }
+
+    int painted = 0;
+    for (int n = 0; n < 128; ++n)
+    {
+        int v = zones::parseNote(getPluginParameterText(h, n, false)); // texte = nombre entier
+        if (v < 0 || v > 71)
+            v = static_cast<int>(std::lround(getPluginParameter(h, n, false) * 71.0));
+        colors[n] = static_cast<uint8_t>(std::clamp(v, 0, 71));
+        if (colors[n] != 0)
+            ++painted;
+    }
+    replace = getPluginParameter(h, 128, false) > 0.5;
+    yield = getPluginParameter(h, 129, false) > 0.5;
     if (logDetails)
-        consoleLog("Kontrol Lights : aucun plugin Kontrol Lights Map avec handle dans ce rackspace");
-    return false;
+    {
+        const std::string vname = current >= 0 && current < count ? variations.at(static_cast<size_t>(current)) : "?";
+        consoleLog("Kontrol Lights : variation \"" + vname + "\" -> carte [" + h + "] : " + std::to_string(painted) +
+                   " note(s) reglee(s)" + (replace ? ", remplace les zones" : ", par-dessus les zones") +
+                   (yield ? ", lumieres laissees a Komplete Kontrol" : ""));
+    }
+    return true;
 }
 
 void LibMain::refreshZones()
@@ -358,8 +411,18 @@ void LibMain::refreshZones()
     bool replace = false, yield = false;
     const bool found = readNoteMap(map, replace, yield, false);
     device.setOverlay(map, replace, found);
+    // Case "Laisser les lumieres a Komplete Kontrol" de la carte choisie pour cette variation.
+    // On ne leve que la pause posee par une carte, pas celle d'un KK_SetYield du script.
     if (found && yield)
-        device.setPaused(true); // case "Laisser les lumieres a Komplete Kontrol" du plugin
+    {
+        device.setPaused(true);
+        pausedByMap = true;
+    }
+    else if (pausedByMap)
+    {
+        device.setPaused(false);
+        pausedByMap = false;
+    }
     device.markLiveSeen();
 }
 

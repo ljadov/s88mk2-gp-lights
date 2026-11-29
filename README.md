@@ -92,7 +92,28 @@ Boutons :
 - **Tout sélectionner** et **Tout effacer**.
 
 Les couleurs sont enregistrées avec le rackspace, comme les réglages de n'importe
-quel plugin. Les couleurs de l'éditeur sont une approximation de celles du clavier.
+quel plugin.
+
+### Des couleurs différentes selon la variation (parties de chanson)
+
+Un rackspace peut contenir plusieurs Kontrol Lights Map : un par variation qui doit
+avoir ses propres couleurs. L'extension choisit la carte selon la variation active.
+
+1. Insère un Kontrol Lights Map par variation concernée.
+2. Mets le **nom de la variation** dans son handle (ou son nom affiché) :
+   par exemple `Map Couplet` et `Map Refrain` pour les variations « Couplet » et
+   « Refrain ». On peut aussi utiliser le numéro : `Map V2` vise la 2e variation.
+3. Une carte dont le nom ne vise aucune variation (par exemple `Map`) sert de carte
+   par défaut pour toutes les autres variations.
+
+Les couleurs changent dès que la variation change, donc aussi à chaque partie de
+chanson. La case « Laisser les lumières à Komplete Kontrol » suit la même règle :
+elle ne vaut que pour la variation de sa carte. Le diagnostic indique quelle carte
+a été choisie.
+
+Pendant l'édition, le clavier montre la carte ouverte, même si elle vise une autre
+variation. Change de variation (ou utilise « reafficher les zones ») pour revenir à
+l'affichage normal. Les couleurs de l'éditeur sont une approximation de celles du clavier.
 
 ---
 
