@@ -382,9 +382,23 @@ void LibMain::onButton(int button, bool pressed)
 {
     if (setlistMode && button >= 0 && button < 8)
     {
-        // Mode song parts : un appui choisit la song part ; le voyant suit OnSongPartChanged.
-        if (pressed && button < songPartCount)
-            switchToSongPart(button);
+        // Voyants selon les song parts : l'appui envoie toujours son CC (le Rig Manager choisit
+        // la song part) ; le voyant, lui, suit OnSongPartChanged.
+        if (!pressed)
+            return;
+        uint8_t m[3];
+        std::string d;
+        {
+            std::lock_guard<std::mutex> lock(knobMutex);
+            if (!knobsToMidi || knobDevice.empty())
+                return;
+            m[0] = static_cast<uint8_t>(0xB0 | (buttons[button].channel - 1));
+            m[1] = static_cast<uint8_t>(buttons[button].cc);
+            m[2] = 127;
+            d = knobDevice;
+        }
+        device.flashButtonLight(button);
+        injectMidiMessageToMidiInputDevice(d, m, 3);
         return;
     }
     uint8_t msg[3];
@@ -792,7 +806,7 @@ std::string LibMain::GetMenuName(int index)
     case 6: return tr("Kontrol Lights : voyants des boutons au repos plus forts", "Kontrol Lights: idle button lights brighter");
     case 7: return tr("Kontrol Lights : voyants des boutons au repos plus faibles", "Kontrol Lights: idle button lights dimmer");
     case 8: return tr("Kontrol Lights : boutons du haut, alterner appui simple / bascule", "Kontrol Lights: top buttons, switch single press / toggle");
-    case 9: return tr("Kontrol Lights : boutons du haut, alterner song parts / CC", "Kontrol Lights: top buttons, switch song parts / CC");
+    case 9: return tr("Kontrol Lights : voyants des boutons selon les song parts, oui / non", "Kontrol Lights: button lights follow song parts, on / off");
     default: return tr("Kontrol Lights : diagnostic des blocs MIDI In (console)", "Kontrol Lights: diagnostics (Script Logger)");
     }
 }
@@ -841,9 +855,8 @@ void LibMain::InvokeMenu(int index)
             }
             m += tr("\nKontrol Lights : boutons du haut :", "\nKontrol Lights: top buttons:");
             if (setlistMode)
-                m += tr(" song parts (", " song parts (") + std::to_string(songPartCount.load()) + tr(" dans cette chanson) ;", " in this song);");
-            else if (songPartButtons)
-                m += tr(" song parts en mode setlist, sinon", " song parts in setlist mode, otherwise");
+                m += tr(" voyants selon les song parts (", " lights follow song parts (") + std::to_string(songPartCount.load()) +
+                     tr(" dans cette chanson) ;", " in this song);");
             for (int i = 0; i < 8; ++i)
                 m += " " + std::to_string(i + 1) + "=CC" + std::to_string(buttons[i].cc) + "/c" +
                      std::to_string(buttons[i].channel) + (buttons[i].toggle ? tr("(bascule)", "(toggle)") : "");
@@ -962,8 +975,8 @@ void LibMain::adjustSetting(int index)
         else if (index == 9)
         {
             songPartButtons = !songPartButtons;
-            msg = songPartButtons ? tr("boutons du haut : song parts (en mode setlist)", "top buttons: song parts (in setlist mode)")
-                                  : tr("boutons du haut : CC MIDI", "top buttons: MIDI CC");
+            msg = songPartButtons ? tr("voyants des boutons selon les song parts (en mode setlist)", "button lights follow song parts (in setlist mode)")
+                                  : tr("voyants des boutons independants des song parts", "button lights independent of song parts");
         }
         else if (index == 8)
         {

@@ -24,8 +24,8 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void OnSongPartChanged(int oldIndex, int newIndex) override;
     void OnSongChanged(int oldIndex, int newIndex) override;
     void OnModeChanged(int mode) override;
-    // Mode "song parts" : les 8 boutons du haut choisissent les 8 premieres song parts
-    // de la chanson (en mode setlist). Voyant sombre = song part existante, vif = song part active.
+    // Voyants "song parts" (mode setlist) : sombre = song part existante, vif = song part active,
+    // eteint = pas de song part. Les boutons envoient toujours leurs CC (choix par le Rig Manager).
     void updateSongButtons();
     bool songPartButtons = true;
     std::atomic<bool> setlistMode{false};
