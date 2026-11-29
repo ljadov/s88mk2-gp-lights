@@ -69,5 +69,5 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
         bool toggle = false;
         bool state = false;
     };
-    std::array<Button, 8> buttons{{{22}, {23}, {24}, {25}, {26}, {27}, {28}, {29}}};
+    std::array<Button, 8> buttons{{{112}, {113}, {114}, {115}, {116}, {117}, {118}, {119}}};
 };

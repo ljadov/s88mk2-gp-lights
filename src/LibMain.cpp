@@ -227,7 +227,7 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
     {"KK_SetYield", "yield : boolean", "",
      "true = laisse le light guide a Komplete Kontrol dans ce rackspace (remis a false a chaque rackspace)", KK_SetYield},
     {"KK_SetButtonCC", "button : integer, cc : integer, channel : integer", "",
-     "Bouton du haut 1..8 -> numero de CC et canal (par defaut CC 22..29, canal 1)", KK_SetButtonCC},
+     "Bouton du haut 1..8 -> numero de CC et canal (par defaut CC 112..119, canal 1)", KK_SetButtonCC},
     {"KK_SetButtonToggle", "button : integer, toggle : boolean", "",
      "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 appuye, 0 relache", KK_SetButtonToggle},
     {"KK_SetButtonLight", "button : integer, on : boolean", "",

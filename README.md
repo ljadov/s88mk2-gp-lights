@@ -228,8 +228,8 @@ Le MIDI Learn de Gig Performer fonctionne donc comme avant.
 - Entrée MIDI qui reçoit les CC : détectée seule ; sinon `KK_SetKnobMidiDevice("Komplete Kontrol - 1")`.
 - Le diagnostic affiche les derniers messages USB des boutons et l'entrée MIDI utilisée.
 
-Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 22 ...
-bouton 8 = CC 29, canal 1, valeur 127 à l'appui et 0 au relâchement. Leur voyant
+Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
+bouton 8 = CC 119, canal 1, valeur 127 à l'appui et 0 au relâchement. Leur voyant
 s'allume pendant l'appui.
 
 - Autres numéros : `KK_SetButtonCC(1, 80, 1)` (bouton, CC, canal).
@@ -263,7 +263,7 @@ Utilisables dans les scripts de rackspace, de chanson, de gig et les scriptlets.
 | `KK_RefreshZones()` | relit les blocs MIDI In et réaffiche |
 | `KK_SetZoneColor(handle, color)` | force la couleur de la zone d'un bloc MIDI In dans ce rackspace : `KK_SetZoneColor("Basse", KK_ColorByName("bleu clair"))` |
 | `KK_SetYield(bool)` | `true` : laisse le light guide au plugin Komplete Kontrol dans ce rackspace |
-| `KK_SetButtonCC(button, cc, channel)` | bouton du haut 1 à 8 → CC et canal (par défaut CC 22 à 29, canal 1) |
+| `KK_SetButtonCC(button, cc, channel)` | bouton du haut 1 à 8 → CC et canal (par défaut CC 112 à 119, canal 1) |
 | `KK_SetButtonToggle(button, bool)` | `true` : chaque appui bascule entre 127 et 0 |
 | `KK_SetButtonLight(button, bool)` | allume ou éteint le voyant d'un bouton du haut |
 | `KK_SetKnobCC(knob, cc, channel)` | bouton rotatif 1 à 8 → CC et canal (par défaut CC 14 à 21, canal 1) |
