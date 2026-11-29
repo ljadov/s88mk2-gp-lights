@@ -237,6 +237,12 @@ restent faiblement allumés en tout temps et font un bref éclair à chaque appu
 - Allumer ou éteindre un voyant depuis un script : `KK_SetButtonLight(1, true)`.
 - Intensité au repos : `KK_SetButtonDim(17)` (par défaut ; 0 = éteints, plus grand = plus fort).
 
+Réglages sans script, dans le menu **Extensions** de Gig Performer (le résultat
+s'affiche dans le Script Logger et est enregistré pour les prochaines séances) :
+- « voyants des boutons au repos plus forts / plus faibles » ;
+- « boutons du haut, alterner appui simple / bascule » ;
+- « boutons rotatifs plus rapides / plus lents ».
+
 Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
 est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.
 

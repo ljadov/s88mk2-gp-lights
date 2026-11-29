@@ -28,6 +28,12 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void onKnob(int knob, int delta);
     void onButton(int button, bool pressed);
     void findKnobMidiDevice();
+    // Reglages du menu, enregistres dans %APPDATA%\KontrolLights.ini
+    void loadSettings();
+    void saveSettings();
+    void adjustSetting(int menuIndex);
+    int buttonDim = 0x11;
+    bool buttonToggleAll = false;
 
     // Lit les blocs MIDI In du rackspace courant et affiche leurs zones.
     void refreshZones();

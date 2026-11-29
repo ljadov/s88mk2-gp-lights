@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
 
 using namespace gigperformer::sdk;
 
@@ -203,7 +206,8 @@ void KK_SetButtonLight(GPRuntimeEngine *vm)
 
 void KK_SetButtonDim(GPRuntimeEngine *vm)
 {
-    gLib->device.setButtonDimLevel(GP_VM_PopInteger(vm));
+    gLib->buttonDim = std::clamp(GP_VM_PopInteger(vm), 0, 255);
+    gLib->device.setButtonDimLevel(gLib->buttonDim);
 }
 
 ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
@@ -283,6 +287,7 @@ void LibMain::Initialization()
     registerCallback("OnVariationChanged");
     registerCallback("OnSongPartChanged");
     registerCallback("OnMidiDeviceListChanged");
+    loadSettings();
     device.setKnobHandler([this](int knob, int delta) { onKnob(knob, delta); });
     device.setButtonHandler([this](int button, bool pressed) { onButton(button, pressed); });
     device.start();
@@ -643,7 +648,7 @@ void LibMain::refreshZones()
 
 int LibMain::GetMenuCount()
 {
-    return 4;
+    return 9;
 }
 
 std::string LibMain::GetMenuName(int index)
@@ -653,6 +658,12 @@ std::string LibMain::GetMenuName(int index)
     case 0: return "Kontrol Lights : test arc-en-ciel";
     case 1: return "Kontrol Lights : tout eteindre";
     case 2: return "Kontrol Lights : reafficher les zones";
+    case 3: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
+    case 4: return "Kontrol Lights : voyants des boutons au repos plus forts";
+    case 5: return "Kontrol Lights : voyants des boutons au repos plus faibles";
+    case 6: return "Kontrol Lights : boutons du haut, alterner appui simple / bascule";
+    case 7: return "Kontrol Lights : boutons rotatifs plus rapides";
+    case 8: return "Kontrol Lights : boutons rotatifs plus lents";
     default: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
     }
 }
@@ -672,6 +683,10 @@ void LibMain::InvokeMenu(int index)
     else if (index == 2)
     {
         refreshZones();
+    }
+    else if (index >= 4)
+    {
+        adjustSetting(index);
     }
     else
     {
@@ -729,4 +744,97 @@ void LibMain::InvokeMenu(int index)
             device.setPaused(true);
         device.markLiveSeen();
     }
+}
+
+namespace
+{
+constexpr int kDimSteps[] = {0, 1, 2, 3, 0x11, 0x30, 0x60, 0x7F, 0x90, 0xB0, 0xD0, 0xFF};
+constexpr int kDivisorSteps[] = {16, 12, 8, 6, 4, 3, 2, 1}; // du plus lent au plus rapide
+
+std::string settingsPath()
+{
+#ifdef _WIN32
+    const char *base = std::getenv("APPDATA");
+    if (base && *base)
+        return std::string(base) + "\\KontrolLights.ini";
+#endif
+    const char *home = std::getenv("HOME");
+    return std::string(home ? home : ".") + "/.KontrolLights.ini";
+}
+
+template <size_t N> int stepIndex(const int (&steps)[N], int value)
+{
+    int best = 0;
+    for (int i = 0; i < static_cast<int>(N); ++i)
+        if (std::abs(steps[i] - value) < std::abs(steps[best] - value))
+            best = i;
+    return best;
+}
+} // namespace
+
+void LibMain::loadSettings()
+{
+    std::ifstream in(settingsPath());
+    std::string line;
+    while (std::getline(in, line))
+    {
+        const auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        const std::string key = line.substr(0, eq);
+        const int v = std::atoi(line.c_str() + eq + 1);
+        if (key == "buttonDim")
+            buttonDim = std::clamp(v, 0, 255);
+        else if (key == "buttonToggle")
+            buttonToggleAll = v != 0;
+        else if (key == "knobDivisor")
+            knobDivisor = std::clamp(v, 1, 1000);
+    }
+    for (auto &b : buttons)
+        b.toggle = buttonToggleAll;
+    device.setButtonDimLevel(buttonDim);
+}
+
+void LibMain::saveSettings()
+{
+    std::ofstream out(settingsPath());
+    out << "buttonDim=" << buttonDim << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\nknobDivisor=" << knobDivisor
+        << "\n";
+}
+
+void LibMain::adjustSetting(int index)
+{
+    std::string msg;
+    {
+        std::lock_guard<std::mutex> lock(knobMutex);
+        if (index == 4 || index == 5)
+        {
+            const int n = static_cast<int>(sizeof(kDimSteps) / sizeof(kDimSteps[0]));
+            const int i = std::clamp(stepIndex(kDimSteps, buttonDim) + (index == 4 ? 1 : -1), 0, n - 1);
+            buttonDim = kDimSteps[i];
+            msg = "voyants au repos = " + std::to_string(buttonDim) + " (niveau " + std::to_string(i) + " sur " +
+                  std::to_string(n - 1) + ", 0 = eteints)";
+        }
+        else if (index == 6)
+        {
+            buttonToggleAll = !buttonToggleAll;
+            for (auto &b : buttons)
+                b.toggle = buttonToggleAll, b.state = false;
+            msg = buttonToggleAll ? "boutons du haut en mode bascule (127 puis 0)"
+                                  : "boutons du haut en appui simple (127 a chaque appui)";
+        }
+        else
+        {
+            const int n = static_cast<int>(sizeof(kDivisorSteps) / sizeof(kDivisorSteps[0]));
+            const int i = std::clamp(stepIndex(kDivisorSteps, knobDivisor) + (index == 7 ? 1 : -1), 0, n - 1);
+            knobDivisor = kDivisorSteps[i];
+            msg = "vitesse des boutons rotatifs : niveau " + std::to_string(i + 1) + " sur " + std::to_string(n);
+        }
+    }
+    if (index == 6)
+        for (int k = 0; k < 8; ++k)
+            device.setButtonLight(k, false);
+    device.setButtonDimLevel(buttonDim);
+    saveSettings();
+    consoleLog("Kontrol Lights : " + msg + " (enregistre)");
 }
