@@ -204,10 +204,15 @@ void KK_SetButtonLight(GPRuntimeEngine *vm)
     gLib->device.setButtonLight(b - 1, on);
 }
 
-void KK_SetButtonDim(GPRuntimeEngine *vm)
+void KK_SetButtonColor(GPRuntimeEngine *vm)
 {
-    gLib->buttonDim = std::clamp(GP_VM_PopInteger(vm), 0, 255);
-    gLib->device.setButtonDimLevel(gLib->buttonDim);
+    // button 1..8 (0 = tous), idle = couleur au repos, active = couleur a l'appui (index de palette, 0 = eteint)
+    const int active = std::clamp(GP_VM_PopInteger(vm), 0, 127);
+    const int idle = std::clamp(GP_VM_PopInteger(vm), 0, 127);
+    const int b = GP_VM_PopInteger(vm);
+    if (b < 0 || b > 8)
+        return;
+    gLib->device.setButtonColors(b - 1, static_cast<uint8_t>(idle), static_cast<uint8_t>(active));
 }
 
 ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
@@ -241,8 +246,9 @@ ExternalAPI_GPScriptFunctionDefinition kFunctions[] = {
      "true = chaque appui bascule entre 127 et 0 (voyant allume a 127) ; false = 127 a chaque appui, rien au relachement", KK_SetButtonToggle},
     {"KK_SetButtonLight", "button : integer, on : boolean", "",
      "Allume ou eteint le voyant d'un bouton du haut (et fixe son etat en mode bascule)", KK_SetButtonLight},
-    {"KK_SetButtonDim", "level : integer", "",
-     "Intensite des voyants des boutons du haut au repos : 0 = eteints, 17 par defaut (faible), jusqu'a 255", KK_SetButtonDim},
+    {"KK_SetButtonColor", "button : integer, idleColor : integer, activeColor : integer", "",
+     "Couleurs d'un bouton du haut 1..8 (0 = tous) au repos et a l'appui : KK_SetButtonColor(1, KK_ColorByName(\"bleu sombre\"), KK_ColorByName(\"bleu clair\"))",
+     KK_SetButtonColor},
     {"KK_SetKnobCC", "knob : integer, cc : integer, channel : integer", "",
      "Bouton rotatif 1..8 -> numero de CC et canal MIDI 1..16 (par defaut CC 14..21, canal 1)", KK_SetKnobCC},
     {"KK_SetKnobsToMidi", "enabled : boolean", "",
@@ -648,7 +654,7 @@ void LibMain::refreshZones()
 
 int LibMain::GetMenuCount()
 {
-    return 9;
+    return 11;
 }
 
 std::string LibMain::GetMenuName(int index)
@@ -659,11 +665,13 @@ std::string LibMain::GetMenuName(int index)
     case 1: return "Kontrol Lights : tout eteindre";
     case 2: return "Kontrol Lights : reafficher les zones";
     case 3: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
-    case 4: return "Kontrol Lights : voyants des boutons au repos plus forts";
-    case 5: return "Kontrol Lights : voyants des boutons au repos plus faibles";
-    case 6: return "Kontrol Lights : boutons du haut, alterner appui simple / bascule";
-    case 7: return "Kontrol Lights : boutons rotatifs plus rapides";
-    case 8: return "Kontrol Lights : boutons rotatifs plus lents";
+    case 4: return "Kontrol Lights : couleur des boutons du haut, suivante";
+    case 5: return "Kontrol Lights : couleur des boutons du haut, precedente";
+    case 6: return "Kontrol Lights : voyants des boutons au repos plus forts";
+    case 7: return "Kontrol Lights : voyants des boutons au repos plus faibles";
+    case 8: return "Kontrol Lights : boutons du haut, alterner appui simple / bascule";
+    case 9: return "Kontrol Lights : boutons rotatifs plus rapides";
+    case 10: return "Kontrol Lights : boutons rotatifs plus lents";
     default: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
     }
 }
@@ -748,7 +756,6 @@ void LibMain::InvokeMenu(int index)
 
 namespace
 {
-constexpr int kDimSteps[] = {0, 1, 2, 3, 0x11, 0x30, 0x60, 0x7F, 0x90, 0xB0, 0xD0, 0xFF};
 constexpr int kDivisorSteps[] = {16, 12, 8, 6, 4, 3, 2, 1}; // du plus lent au plus rapide
 
 std::string settingsPath()
@@ -783,8 +790,10 @@ void LibMain::loadSettings()
             continue;
         const std::string key = line.substr(0, eq);
         const int v = std::atoi(line.c_str() + eq + 1);
-        if (key == "buttonDim")
-            buttonDim = std::clamp(v, 0, 255);
+        if (key == "buttonHue")
+            buttonHue = std::clamp(v, 1, 17);
+        else if (key == "buttonIdle")
+            buttonIdle = std::clamp(v, 0, 4);
         else if (key == "buttonToggle")
             buttonToggleAll = v != 0;
         else if (key == "knobDivisor")
@@ -792,13 +801,19 @@ void LibMain::loadSettings()
     }
     for (auto &b : buttons)
         b.toggle = buttonToggleAll;
-    device.setButtonDimLevel(buttonDim);
+    applyButtonColors();
+}
+
+void LibMain::applyButtonColors()
+{
+    const uint8_t idle = buttonIdle == 0 ? 0 : static_cast<uint8_t>(palette::colorIndex(buttonHue, buttonIdle - 1));
+    device.setButtonColors(-1, idle, static_cast<uint8_t>(palette::colorIndex(buttonHue, 3)));
 }
 
 void LibMain::saveSettings()
 {
     std::ofstream out(settingsPath());
-    out << "buttonDim=" << buttonDim << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\nknobDivisor=" << knobDivisor
+    out << "buttonHue=" << buttonHue << "\nbuttonIdle=" << buttonIdle << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\nknobDivisor=" << knobDivisor
         << "\n";
 }
 
@@ -809,13 +824,16 @@ void LibMain::adjustSetting(int index)
         std::lock_guard<std::mutex> lock(knobMutex);
         if (index == 4 || index == 5)
         {
-            const int n = static_cast<int>(sizeof(kDimSteps) / sizeof(kDimSteps[0]));
-            const int i = std::clamp(stepIndex(kDimSteps, buttonDim) + (index == 4 ? 1 : -1), 0, n - 1);
-            buttonDim = kDimSteps[i];
-            msg = "voyants au repos = " + std::to_string(buttonDim) + " (niveau " + std::to_string(i) + " sur " +
-                  std::to_string(n - 1) + ", 0 = eteints)";
+            buttonHue = (buttonHue - 1 + (index == 4 ? 1 : 16)) % 17 + 1;
+            msg = "couleur des boutons du haut : " + palette::nameFr(palette::colorIndex(buttonHue, 2));
         }
-        else if (index == 6)
+        else if (index == 6 || index == 7)
+        {
+            buttonIdle = std::clamp(buttonIdle + (index == 6 ? 1 : -1), 0, 4);
+            static const char *kIdle[] = {"eteints", "sombre", "moyen", "vif", "clair"};
+            msg = std::string("voyants au repos : ") + kIdle[buttonIdle];
+        }
+        else if (index == 8)
         {
             buttonToggleAll = !buttonToggleAll;
             for (auto &b : buttons)
@@ -826,15 +844,15 @@ void LibMain::adjustSetting(int index)
         else
         {
             const int n = static_cast<int>(sizeof(kDivisorSteps) / sizeof(kDivisorSteps[0]));
-            const int i = std::clamp(stepIndex(kDivisorSteps, knobDivisor) + (index == 7 ? 1 : -1), 0, n - 1);
+            const int i = std::clamp(stepIndex(kDivisorSteps, knobDivisor) + (index == 9 ? 1 : -1), 0, n - 1);
             knobDivisor = kDivisorSteps[i];
             msg = "vitesse des boutons rotatifs : niveau " + std::to_string(i + 1) + " sur " + std::to_string(n);
         }
     }
-    if (index == 6)
+    if (index == 8)
         for (int k = 0; k < 8; ++k)
             device.setButtonLight(k, false);
-    device.setButtonDimLevel(buttonDim);
+    applyButtonColors();
     saveSettings();
     consoleLog("Kontrol Lights : " + msg + " (enregistre)");
 }

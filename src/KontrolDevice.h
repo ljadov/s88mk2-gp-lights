@@ -64,8 +64,8 @@ class KontrolDevice
     void setButtonLight(int button, bool on);
     // Eclair bref (plein eclat) sur le voyant d'un bouton du haut, puis retour a son etat.
     void flashButtonLight(int button);
-    // Intensite des voyants eteints : 0 = eteints, sinon octet envoye au clavier (0x11 par defaut, faible).
-    void setButtonDimLevel(int level);
+    // Couleurs des voyants (meme palette que le light guide) : au repos et allume/eclair. button -1 = tous.
+    void setButtonColors(int button, uint8_t idle, uint8_t active);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
     int keyCount() const { return fKeyCount.load(); }
@@ -110,7 +110,8 @@ class KontrolDevice
     std::string fLastButton = "aucun";
     std::array<bool, 8> fButtonLights{};
     bool fLightsUsed = true; // voyants faiblement allumes des le depart
-    uint8_t fDimLevel = 0x11;
+    std::array<uint8_t, 8> fIdleColor{68, 68, 68, 68, 68, 68, 68, 68};   // blanc sombre
+    std::array<uint8_t, 8> fActiveColor{71, 71, 71, 71, 71, 71, 71, 71}; // blanc clair
     std::array<std::chrono::steady_clock::time_point, 8> fFlashUntil{};
     std::array<bool, 8> fFlashing{};
     bool fLightsDirty = false;

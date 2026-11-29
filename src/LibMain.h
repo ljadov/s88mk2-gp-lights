@@ -32,7 +32,9 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void loadSettings();
     void saveSettings();
     void adjustSetting(int menuIndex);
-    int buttonDim = 0x11;
+    int buttonHue = 17;  // couleur des boutons du haut (palette 1..17, 17 = blanc)
+    int buttonIdle = 1;  // voyant au repos : 0 = eteint, 1..4 = nuance sombre..clair
+    void applyButtonColors();
     bool buttonToggleAll = false;
 
     // Lit les blocs MIDI In du rackspace courant et affiche leurs zones.

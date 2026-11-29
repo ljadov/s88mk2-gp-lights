@@ -606,7 +606,7 @@ void KontrolDevice::writeButtonLights(bool force)
         frame.assign(kLedReportSize, 0);
         frame[0] = 0x80;
         for (int k = 0; k < 8; ++k)
-            frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? 0xFF : fDimLevel;
+            frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? fActiveColor[k] : fIdleColor[k];
         fLightsDirty = false;
     }
     hid_write(fDev, frame.data(), frame.size());
@@ -622,9 +622,11 @@ void KontrolDevice::flashButtonLight(int button)
     fLightsDirty = true;
 }
 
-void KontrolDevice::setButtonDimLevel(int level)
+void KontrolDevice::setButtonColors(int button, uint8_t idle, uint8_t active)
 {
     std::lock_guard<std::mutex> lock(fMutex);
-    fDimLevel = static_cast<uint8_t>(std::clamp(level, 0, 255));
+    for (int k = 0; k < 8; ++k)
+        if (button < 0 || button == k)
+            fIdleColor[k] = idle, fActiveColor[k] = active;
     fLightsDirty = true;
 }

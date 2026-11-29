@@ -230,16 +230,18 @@ Le MIDI Learn de Gig Performer fonctionne donc comme avant.
 
 Les 8 boutons au-dessus des écrans sont aussi renvoyés en CC : bouton 1 = CC 112 ...
 bouton 8 = CC 119, canal 1, une seule valeur (127) à chaque appui et rien au relâchement. Leurs voyants
-restent faiblement allumés en tout temps et font un bref éclair à chaque appui.
+restent faiblement allumés en tout temps (blanc par défaut) et font un bref éclair à chaque appui.
+Ils utilisent la même charte de couleurs que les touches.
 
 - Autres numéros : `KK_SetButtonCC(1, 80, 1)` (bouton, CC, canal).
 - Mode bascule (un appui = 127, l'appui suivant = 0, voyant allumé à 127) : `KK_SetButtonToggle(1, true)`.
 - Allumer ou éteindre un voyant depuis un script : `KK_SetButtonLight(1, true)`.
-- Intensité au repos : `KK_SetButtonDim(17)` (par défaut ; 0 = éteints, plus grand = plus fort).
+- Couleurs d'un bouton (0 = tous) au repos et à l'appui : `KK_SetButtonColor(1, KK_ColorByName("bleu sombre"), KK_ColorByName("bleu clair"))`.
 
 Réglages sans script, dans le menu **Extensions** de Gig Performer (le résultat
 s'affiche dans le Script Logger et est enregistré pour les prochaines séances) :
-- « voyants des boutons au repos plus forts / plus faibles » ;
+- « couleur des boutons du haut, suivante / précédente » (les 17 couleurs de la charte) ;
+- « voyants des boutons au repos plus forts / plus faibles » (éteints, sombre, moyen, vif, clair) ;
 - « boutons du haut, alterner appui simple / bascule » ;
 - « boutons rotatifs plus rapides / plus lents ».
 
@@ -272,7 +274,7 @@ Utilisables dans les scripts de rackspace, de chanson, de gig et les scriptlets.
 | `KK_SetYield(bool)` | `true` : laisse le light guide au plugin Komplete Kontrol dans ce rackspace |
 | `KK_SetButtonCC(button, cc, channel)` | bouton du haut 1 à 8 → CC et canal (par défaut CC 112 à 119, canal 1) |
 | `KK_SetButtonToggle(button, bool)` | `true` : chaque appui bascule entre 127 et 0 |
-| `KK_SetButtonDim(level)` | intensité des voyants au repos (17 par défaut, 0 = éteints) |
+| `KK_SetButtonColor(button, idle, active)` | couleurs d'un bouton du haut (0 = tous) au repos et à l'appui |
 | `KK_SetButtonLight(button, bool)` | allume ou éteint le voyant d'un bouton du haut |
 | `KK_SetKnobCC(knob, cc, channel)` | bouton rotatif 1 à 8 → CC et canal (par défaut CC 14 à 21, canal 1) |
 | `KK_SetKnobSensitivity(n)` | sensibilité des boutons rotatifs (4 par défaut, plus petit = plus rapide) |
