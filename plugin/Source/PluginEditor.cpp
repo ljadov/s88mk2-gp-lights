@@ -174,7 +174,7 @@ int MapEditor::swatchAt(juce::Point<float> pt) const
 juce::Rectangle<float> MapEditor::padBounds(int b) const
 {
     // Rangee des 8 boutons du haut, sur la largeur du clavier comme sur le S88
-    const float x0 = kKbX + 130.0f, w = (kW - kKbX - x0) / 8.0f;
+    const float x0 = kKbX + 200.0f, w = (kW - kKbX - x0) / 8.0f;
     return {x0 + b * w + 3.0f, kPadY, w - 6.0f, kPadH};
 }
 
@@ -355,7 +355,7 @@ void MapEditor::paint(juce::Graphics &g)
     // Boutons du haut : couleur au repos
     g.setColour(kQuiet);
     g.setFont(13.0f);
-    g.drawText(u8("Boutons du haut (au repos) :"), (int)kKbX, (int)kPadY, 140, (int)kPadH, juce::Justification::centredLeft);
+    g.drawText(u8("Boutons du haut (au repos) :"), (int)kKbX, (int)kPadY, 196, (int)kPadH, juce::Justification::centredLeft);
     for (int b = 0; b < 8; ++b)
     {
         const auto r = padBounds(b);

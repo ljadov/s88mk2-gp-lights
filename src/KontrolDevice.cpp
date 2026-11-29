@@ -394,6 +394,7 @@ void KontrolDevice::pollLiveMap()
         fButtonOverride[k] = b->buttons[k] <= livemap::kMaxColor ? b->buttons[k] : 0;
     fLightsDirty = true;
     fDirty = true;
+    ++fLiveUpdates;
 #endif
 }
 
@@ -624,8 +625,13 @@ void KontrolDevice::writeButtonLights(bool force)
             frame[kTopLedOffset + k] = (fButtonLights[k] || fFlashing[k]) ? active : idle;
         }
         fLightsDirty = false;
+        fLastLedFrame = hexBytes(frame.data(), 12);
     }
-    hid_write(fDev, frame.data(), frame.size());
+    if (hid_write(fDev, frame.data(), frame.size()) < 0)
+    {
+        std::lock_guard<std::mutex> lock(fMutex);
+        fLastLedFrame += " (ECHEC d'ecriture : " + narrow(hid_error(fDev)) + ")";
+    }
 }
 
 void KontrolDevice::flashButtonLight(int button)
@@ -652,4 +658,28 @@ void KontrolDevice::setButtonOverrides(const std::array<uint8_t, 8> &colors)
     std::lock_guard<std::mutex> lock(fMutex);
     fButtonOverride = colors;
     fLightsDirty = true;
+}
+
+std::string KontrolDevice::buttonLightsReport() const
+{
+    std::lock_guard<std::mutex> lock(fMutex);
+    std::string s = "voyants des boutons du haut : carte =";
+    for (int k = 0; k < 8; ++k)
+        s += " " + std::to_string(fButtonOverride[k]);
+    s += " ; repos =";
+    for (int k = 0; k < 8; ++k)
+        s += " " + std::to_string(fIdleColor[k]);
+    s += "\n  dernier envoi : " + fLastLedFrame;
+    s += "\n  canal direct du plugin : " + std::string(fLiveView ? "ouvert" : "NON ouvert") + ", " +
+         std::to_string(fLiveUpdates) + " mise(s) a jour recue(s)";
+#ifdef _WIN32
+    if (fLiveView)
+    {
+        const auto *b = static_cast<const livemap::Block *>(fLiveView);
+        s += ", boutons publies par le plugin =";
+        for (int k = 0; k < 8; ++k)
+            s += " " + std::to_string(b->buttons[k]);
+    }
+#endif
+    return s;
 }

@@ -70,6 +70,7 @@ class KontrolDevice
     void setButtonOverrides(const std::array<uint8_t, 8> &colors);
     // Derniers rapports HID recus (diagnostic)
     std::string inputReport() const;
+    std::string buttonLightsReport() const;
     int keyCount() const { return fKeyCount.load(); }
 
   private:
@@ -117,6 +118,8 @@ class KontrolDevice
     std::array<std::chrono::steady_clock::time_point, 8> fFlashUntil{};
     std::array<bool, 8> fFlashing{};
     std::array<uint8_t, 8> fButtonOverride{};
+    std::string fLastLedFrame = "aucun";
+    int fLiveUpdates = 0;
     bool fLightsDirty = false;
     std::array<int, 8> fKnobRaw{};
     bool fKnobRawValid = false;

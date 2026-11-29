@@ -719,6 +719,7 @@ void LibMain::InvokeMenu(int index)
         consoleLog("Kontrol Lights : interfaces HID vues a la derniere recherche :\n" + device.probeReport());
         consoleLog("Kontrol Lights : " + device.errorReport());
         consoleLog("Kontrol Lights : " + device.inputReport());
+        consoleLog("Kontrol Lights : " + device.buttonLightsReport());
         {
             std::lock_guard<std::mutex> lock(knobMutex);
             std::string m = "Kontrol Lights : boutons rotatifs -> ";
