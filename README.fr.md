@@ -68,7 +68,13 @@ la plage de notes acceptée par chacun (réglages Min Note / Max Note du bloc).
 5. S'il y a des blocs MIDI In du Komplete Kontrol ou en OMNI, les blocs des autres
    contrôleurs sont ignorés.
 
-Si tu changes la plage d'un bloc sans changer de rackspace, utilise
+Les zones se mettent aussi à jour en direct quand un widget d'un panel bouge : par
+exemple un curseur relié à la note de séparation (Min Note / Max Note) d'un bloc MIDI In.
+Le widget doit avoir un handle, comme les blocs. Les widgets reliés aux paramètres de
+Kontrol Lights Map (couleurs des notes, couleurs des boutons du haut, « Remplacer »,
+« Laisser les lumières ») mettent le clavier à jour de la même façon.
+
+Si tu changes la plage d'un bloc sans widget, utilise
 **Extensions > Kontrol Lights : reafficher les zones**.
 
 ---

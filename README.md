@@ -70,7 +70,12 @@ each one accepts (the block's Min Note / Max Note settings).
 5. If there are Komplete Kontrol or OMNI MIDI In blocks, blocks for other
    controllers are ignored.
 
-If you change a block's range without changing rackspace, use
+Zones also update live when a panel widget moves: for example a slider mapped to the
+split note (Min Note / Max Note) of a MIDI In block. The widget needs a handle, like the
+blocks. Widgets mapped to Kontrol Lights Map parameters (note colors, top button colors,
+"Replace", "Leave the lights") update the keyboard the same way.
+
+If you change a block's range without a widget, use
 **Extensions > Kontrol Lights: redraw zones**.
 
 ---

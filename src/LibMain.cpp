@@ -332,6 +332,7 @@ void LibMain::Initialization()
     registerCallback("OnSongPartChanged");
     registerCallback("OnSongChanged");
     registerCallback("OnModeChanged");
+    registerCallback("OnWidgetValueChanged");
     registerCallback("OnMidiDeviceListChanged");
     loadSettings();
     device.setKnobHandler([this](int knob, int delta) { onKnob(knob, delta); });
@@ -481,6 +482,7 @@ void LibMain::OnOpen()
 {
     findKnobMidiDevice();
     updateSongButtons();
+    listenToWidgets();
     consoleLog(device.isConnected()
                    ? std::string(tr("Kontrol Lights : ", "Kontrol Lights: ")) + device.modelName() + tr(" connecte", " connected")
                    : std::string(tr("Kontrol Lights : clavier MK2 non trouve. Nouvel essai toutes les 2 s ; "
@@ -496,6 +498,7 @@ void LibMain::OnClose()
 
 void LibMain::OnRackspaceActivated()
 {
+    listenToWidgets();
     device.setPaused(false); // KK_SetYield ne vaut que pour le rackspace qui l'appelle
     pausedByMap = false;
     colorOverrides.clear(); // les couleurs forcees sont propres a chaque rackspace
@@ -514,6 +517,26 @@ void LibMain::OnVariationChanged(int, int)
 void LibMain::OnSongChanged(int, int)
 {
     updateSongButtons();
+}
+
+void LibMain::listenToWidgets()
+{
+    for (const auto &w : listenedWidgets)
+        listenForWidget(w, false);
+    listenedWidgets.clear();
+    std::vector<std::string> local, global;
+    getWidgetList(local, false);
+    getWidgetList(global, true);
+    for (auto *list : {&local, &global})
+        for (const auto &w : *list)
+            if (listenForWidget(w, true))
+                listenedWidgets.push_back(w);
+}
+
+void LibMain::OnWidgetValueChanged(const std::string &, double)
+{
+    if (autoZones)
+        refreshZones();
 }
 
 void LibMain::OnModeChanged(int)

@@ -24,6 +24,11 @@ class LibMain : public gigperformer::sdk::GigPerformerAPI
     void OnSongPartChanged(int oldIndex, int newIndex) override;
     void OnSongChanged(int oldIndex, int newIndex) override;
     void OnModeChanged(int mode) override;
+    void OnWidgetValueChanged(const std::string &widgetName, double newValue) override;
+    // Ecoute les widgets (avec handle) du rackspace et du rackspace global : quand un widget bouge
+    // (note de split d'un bloc MIDI In, couleur d'une carte...), les zones sont relues tout de suite.
+    void listenToWidgets();
+    std::vector<std::string> listenedWidgets;
     // Voyants "song parts" (mode setlist) : sombre = song part existante, vif = song part active,
     // eteint = pas de song part. Les boutons envoient toujours leurs CC (choix par le Rig Manager).
     void updateSongButtons();
