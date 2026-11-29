@@ -670,7 +670,7 @@ void LibMain::refreshZones()
 
 int LibMain::GetMenuCount()
 {
-    return 11;
+    return 9;
 }
 
 std::string LibMain::GetMenuName(int index)
@@ -686,8 +686,6 @@ std::string LibMain::GetMenuName(int index)
     case 6: return "Kontrol Lights : voyants des boutons au repos plus forts";
     case 7: return "Kontrol Lights : voyants des boutons au repos plus faibles";
     case 8: return "Kontrol Lights : boutons du haut, alterner appui simple / bascule";
-    case 9: return "Kontrol Lights : boutons rotatifs plus rapides";
-    case 10: return "Kontrol Lights : boutons rotatifs plus lents";
     default: return "Kontrol Lights : diagnostic des blocs MIDI In (console)";
     }
 }
@@ -774,7 +772,6 @@ void LibMain::InvokeMenu(int index)
 
 namespace
 {
-constexpr int kDivisorSteps[] = {16, 12, 8, 6, 4, 3, 2, 1}; // du plus lent au plus rapide
 
 std::string settingsPath()
 {
@@ -814,8 +811,6 @@ void LibMain::loadSettings()
             buttonIdle = std::clamp(v, 0, 4);
         else if (key == "buttonToggle")
             buttonToggleAll = v != 0;
-        else if (key == "knobDivisor")
-            knobDivisor = std::clamp(v, 1, 1000);
     }
     for (auto &b : buttons)
         b.toggle = buttonToggleAll;
@@ -831,8 +826,7 @@ void LibMain::applyButtonColors()
 void LibMain::saveSettings()
 {
     std::ofstream out(settingsPath());
-    out << "buttonHue=" << buttonHue << "\nbuttonIdle=" << buttonIdle << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\nknobDivisor=" << knobDivisor
-        << "\n";
+    out << "buttonHue=" << buttonHue << "\nbuttonIdle=" << buttonIdle << "\nbuttonToggle=" << (buttonToggleAll ? 1 : 0) << "\n";
 }
 
 void LibMain::adjustSetting(int index)
@@ -858,13 +852,6 @@ void LibMain::adjustSetting(int index)
                 b.toggle = buttonToggleAll, b.state = false;
             msg = buttonToggleAll ? "boutons du haut en mode bascule (127 puis 0)"
                                   : "boutons du haut en appui simple (127 a chaque appui)";
-        }
-        else
-        {
-            const int n = static_cast<int>(sizeof(kDivisorSteps) / sizeof(kDivisorSteps[0]));
-            const int i = std::clamp(stepIndex(kDivisorSteps, knobDivisor) + (index == 9 ? 1 : -1), 0, n - 1);
-            knobDivisor = kDivisorSteps[i];
-            msg = "vitesse des boutons rotatifs : niveau " + std::to_string(i + 1) + " sur " + std::to_string(n);
         }
     }
     if (index == 8)

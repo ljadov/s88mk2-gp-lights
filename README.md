@@ -251,8 +251,7 @@ Réglages sans script, dans le menu **Extensions** de Gig Performer (le résulta
 s'affiche dans le Script Logger et est enregistré pour les prochaines séances) :
 - « couleur des boutons du haut, suivante / précédente » (les 17 couleurs de la charte) ;
 - « voyants des boutons au repos plus forts / plus faibles » (éteints, sombre, moyen, vif, clair) ;
-- « boutons du haut, alterner appui simple / bascule » ;
-- « boutons rotatifs plus rapides / plus lents ».
+- « boutons du haut, alterner appui simple / bascule ».
 
 Les CC ne sont pas renvoyés quand la case « Laisser les lumières à Komplete Kontrol »
 est cochée (ou `KK_SetYield(true)`), puisque le clavier les envoie alors lui-même.
